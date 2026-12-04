@@ -6,6 +6,9 @@ import com.labresource.platform.entity.EquipmentStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Comparator;
 import java.util.List;
 
 public class EquipmentDetailDTO {
@@ -22,10 +25,19 @@ public class EquipmentDetailDTO {
     private BigDecimal hourlyCost;
     private EquipmentStatus status;
     private String categoryName;
+    private Long departmentId;
     private String departmentName;
     private String institutionName;
     private List<String> tags;
     private String calibrationStatus;
+
+    private Long activeMaintenanceWorkOrderId;
+    private String activeMaintenanceWorkOrderNumber;
+    private String activeMaintenanceTitle;
+    private LocalDateTime activeMaintenanceStartAt;
+    private LocalDateTime activeMaintenanceExpectedEndAt;
+    private Long activeMaintenanceTechnicianId;
+    private String activeMaintenanceTechnicianName;
 
     public static EquipmentDetailDTO fromEntity(Equipment equipment) {
         EquipmentDetailDTO dto = new EquipmentDetailDTO();
@@ -48,6 +60,7 @@ public class EquipmentDetailDTO {
         }
 
         if (equipment.getDepartment() != null) {
+            dto.departmentId = equipment.getDepartment().getId();
             dto.departmentName = equipment.getDepartment().getName();
 
             if (equipment.getDepartment().getInstitution() != null) {
@@ -66,19 +79,24 @@ public class EquipmentDetailDTO {
 
         if (equipment.getCalibrationRecords() == null
                 || equipment.getCalibrationRecords().isEmpty()) {
-            dto.calibrationStatus = "NOT_CALIBRATED";
+            dto.calibrationStatus = "NONE";
         } else {
-            LocalDate today = LocalDate.now();
+            LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
 
             LocalDate nextDueDate = equipment.getCalibrationRecords()
                     .stream()
-                    .map(record -> record.getNextDueDate())
-                    .filter(date -> date != null)
-                    .min(LocalDate::compareTo)
+                    .max(Comparator
+                            .comparing(
+                                    com.labresource.platform.entity.CalibrationRecord::getCalibrationDate,
+                                    Comparator.nullsFirst(Comparator.naturalOrder()))
+                            .thenComparing(
+                                    com.labresource.platform.entity.CalibrationRecord::getId,
+                                    Comparator.nullsFirst(Comparator.naturalOrder())))
+                    .map(com.labresource.platform.entity.CalibrationRecord::getNextDueDate)
                     .orElse(null);
 
             if (nextDueDate == null) {
-                dto.calibrationStatus = "NOT_CALIBRATED";
+                dto.calibrationStatus = "NONE";
             } else if (nextDueDate.isBefore(today)) {
                 dto.calibrationStatus = "EXPIRED";
             } else if (!nextDueDate.isAfter(today.plusDays(30))) {
@@ -110,10 +128,67 @@ public class EquipmentDetailDTO {
     public BigDecimal getHourlyCost() { return hourlyCost; }
     public EquipmentStatus getStatus() { return status; }
     public String getCategoryName() { return categoryName; }
+    public Long getDepartmentId() { return departmentId; }
     public String getDepartmentName() { return departmentName; }
     public String getInstitutionName() { return institutionName; }
     public List<String> getTags() { return tags; }
     public String getCalibrationStatus() {
         return calibrationStatus;
+    }
+
+    public Long getActiveMaintenanceWorkOrderId() {
+        return activeMaintenanceWorkOrderId;
+    }
+
+    public void setActiveMaintenanceWorkOrderId(Long activeMaintenanceWorkOrderId) {
+        this.activeMaintenanceWorkOrderId = activeMaintenanceWorkOrderId;
+    }
+
+    public String getActiveMaintenanceWorkOrderNumber() {
+        return activeMaintenanceWorkOrderNumber;
+    }
+
+    public void setActiveMaintenanceWorkOrderNumber(String activeMaintenanceWorkOrderNumber) {
+        this.activeMaintenanceWorkOrderNumber = activeMaintenanceWorkOrderNumber;
+    }
+
+    public String getActiveMaintenanceTitle() {
+        return activeMaintenanceTitle;
+    }
+
+    public void setActiveMaintenanceTitle(String activeMaintenanceTitle) {
+        this.activeMaintenanceTitle = activeMaintenanceTitle;
+    }
+
+    public LocalDateTime getActiveMaintenanceStartAt() {
+        return activeMaintenanceStartAt;
+    }
+
+    public void setActiveMaintenanceStartAt(LocalDateTime activeMaintenanceStartAt) {
+        this.activeMaintenanceStartAt = activeMaintenanceStartAt;
+    }
+
+    public LocalDateTime getActiveMaintenanceExpectedEndAt() {
+        return activeMaintenanceExpectedEndAt;
+    }
+
+    public void setActiveMaintenanceExpectedEndAt(LocalDateTime activeMaintenanceExpectedEndAt) {
+        this.activeMaintenanceExpectedEndAt = activeMaintenanceExpectedEndAt;
+    }
+
+    public Long getActiveMaintenanceTechnicianId() {
+        return activeMaintenanceTechnicianId;
+    }
+
+    public void setActiveMaintenanceTechnicianId(Long activeMaintenanceTechnicianId) {
+        this.activeMaintenanceTechnicianId = activeMaintenanceTechnicianId;
+    }
+
+    public String getActiveMaintenanceTechnicianName() {
+        return activeMaintenanceTechnicianName;
+    }
+
+    public void setActiveMaintenanceTechnicianName(String activeMaintenanceTechnicianName) {
+        this.activeMaintenanceTechnicianName = activeMaintenanceTechnicianName;
     }
 }

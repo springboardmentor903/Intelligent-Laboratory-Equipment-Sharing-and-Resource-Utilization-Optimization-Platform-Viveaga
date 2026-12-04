@@ -45,4 +45,38 @@ public interface UsageLogRepository extends JpaRepository<UsageLog, Long> {
             @Param("startTime") LocalDateTime startTime,
             @Param("endTime") LocalDateTime endTime
     );
+
+    @Query("""
+            SELECT u FROM UsageLog u
+            WHERE u.user.id = :userId
+              AND u.actualStartTime IS NOT NULL
+              AND u.actualStartTime < :endUtc
+              AND (u.actualEndTime IS NULL OR u.actualEndTime > :startUtc)
+            """)
+    List<UsageLog> findByUserOverlappingWindow(
+            @Param("userId") Long userId,
+            @Param("startUtc") LocalDateTime startUtc,
+            @Param("endUtc") LocalDateTime endUtc
+    );
+
+    @Query("""
+            SELECT u FROM UsageLog u
+            JOIN FETCH u.equipment e
+            JOIN FETCH e.department ed
+            JOIN FETCH u.user usr
+            JOIN FETCH usr.department ud
+            JOIN FETCH u.booking b
+            WHERE ed.institution.id = :institutionId
+              AND usr.institution.id = :institutionId
+              AND ud.id <> ed.id
+              AND b.sharing IS NULL
+              AND u.actualStartTime IS NOT NULL
+              AND u.actualStartTime < :endUtc
+              AND (u.actualEndTime IS NULL OR u.actualEndTime > :startUtc)
+            """)
+    List<UsageLog> findCrossDepartmentInternalUsageLogs(
+            @Param("institutionId") Long institutionId,
+            @Param("startUtc") LocalDateTime startUtc,
+            @Param("endUtc") LocalDateTime endUtc
+    );
 }

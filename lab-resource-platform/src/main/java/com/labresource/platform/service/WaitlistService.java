@@ -12,17 +12,20 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 @Service
 public class WaitlistService {
 
     private static final int OFFER_DURATION_MINUTES = 15;
+    private static final DateTimeFormatter LOCAL_FMT = DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a");
 
     private final WaitlistRepository waitlistRepository;
     private final BookingRepository bookingRepository;
     private final EquipmentRepository equipmentRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
     private final ZoneId platformTimeZone;
 
     public WaitlistService(
@@ -30,12 +33,14 @@ public class WaitlistService {
             BookingRepository bookingRepository,
             EquipmentRepository equipmentRepository,
             UserRepository userRepository,
+            NotificationService notificationService,
             ZoneId platformTimeZone) {
 
         this.waitlistRepository = waitlistRepository;
         this.bookingRepository = bookingRepository;
         this.equipmentRepository = equipmentRepository;
         this.userRepository = userRepository;
+        this.notificationService = notificationService;
         this.platformTimeZone = platformTimeZone;
     }
 
@@ -72,8 +77,7 @@ public class WaitlistService {
         LocalDateTime startTime = request.getRequestedStartTime();
         LocalDateTime endTime = request.getRequestedEndTime();
 
-        LocalDateTime now =
-                LocalDateTime.now(platformTimeZone);
+        LocalDateTime now = LocalDateTime.now(platformTimeZone);
 
         if (startTime == null || endTime == null
                 || !endTime.isAfter(startTime)) {
@@ -101,6 +105,13 @@ public class WaitlistService {
                 .findById(request.getEquipmentId())
                 .orElseThrow(() ->
                         new IllegalArgumentException("Equipment not found"));
+
+        if (equipment.getStatus() == EquipmentStatus.UNDER_MAINTENANCE
+                || equipment.getStatus() == EquipmentStatus.OUT_OF_SERVICE
+                || equipment.getStatus() == EquipmentStatus.RETIRED) {
+            throw new IllegalArgumentException(
+                    "Cannot join waitlist. Equipment is currently unavailable for booking.");
+        }
 
         LocalDateTime utcStart = toUtc(startTime);
         LocalDateTime utcEnd = toUtc(endTime);
@@ -192,8 +203,6 @@ public class WaitlistService {
                 .toList();
     }
 
-    // Offer an available slot to the first eligible waiting user.
-
     // Offer a released time interval to the first eligible waiting user.
     @Transactional
     public void offerNextWaitlistUser(
@@ -201,8 +210,7 @@ public class WaitlistService {
             LocalDateTime startTimeUtc,
             LocalDateTime endTimeUtc) {
 
-        LocalDateTime now =
-                LocalDateTime.now(ZoneOffset.UTC);
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 
         if (equipmentId == null
                 || startTimeUtc == null
@@ -212,7 +220,15 @@ public class WaitlistService {
             return;
         }
 
-        // The released interval may begin at the current time.
+        // Do not generate offers for unavailable equipment.
+        Equipment equipment = equipmentRepository.findById(equipmentId)
+                .orElse(null);
+
+        if (equipment == null
+                || equipment.getStatus() != EquipmentStatus.AVAILABLE) {
+            return;
+        }
+
         LocalDateTime availableStart =
                 startTimeUtc.isAfter(now) ? startTimeUtc : now;
 
@@ -287,7 +303,6 @@ public class WaitlistService {
             LocalDateTime requestedEnd =
                     nextUser.getRequestedEndTime();
 
-            // The entire requested interval must fit in the released interval.
             if (requestedStart == null
                     || requestedEnd == null
                     || requestedStart.isBefore(availableStart)
@@ -305,13 +320,28 @@ public class WaitlistService {
             nextUser.setOfferedStartTime(requestedStart);
             nextUser.setOfferedEndTime(requestedEnd);
 
-            waitlistRepository.save(nextUser);
+            Waitlist savedOffer = waitlistRepository.save(nextUser);
+
+            LocalDateTime localExpiry = savedOffer.getOfferExpiresAt()
+                    .atZone(ZoneOffset.UTC)
+                    .withZoneSameInstant(platformTimeZone)
+                    .toLocalDateTime();
+            notificationService.notifyUser(
+                    savedOffer.getUser(),
+                    NotificationType.WAITLIST_OFFER,
+                    "Waitlist slot offered: " + equipment.getName(),
+                    String.format("A slot opened for %s. Accept your waitlist offer before %s (%d minutes remaining).",
+                            equipment.getName(),
+                            localExpiry.format(LOCAL_FMT),
+                            OFFER_DURATION_MINUTES),
+                    "WAITLIST_OFFER",
+                    savedOffer.getId()
+            );
 
             // Only one user receives an offer at a time.
             return;
         }
     }
-
 
     // Accept an offered slot and create a pending booking.
     @Transactional
@@ -334,14 +364,22 @@ public class WaitlistService {
                     "No active offer is available");
         }
 
-        LocalDateTime now =
-                LocalDateTime.now(ZoneOffset.UTC);
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 
         LocalDateTime offeredStart =
                 waitlist.getOfferedStartTime();
 
         LocalDateTime offeredEnd =
                 waitlist.getOfferedEndTime();
+
+        Equipment equipment = waitlist.getEquipment();
+
+        if (equipment.getStatus() != EquipmentStatus.AVAILABLE) {
+            waitlist.setStatus(WaitlistStatus.EXPIRED);
+            return new WaitlistResponseDTO(
+                    waitlistRepository.save(waitlist)
+            );
+        }
 
         if (waitlist.getOfferExpiresAt() == null
                 || !waitlist.getOfferExpiresAt().isAfter(now)
@@ -353,7 +391,7 @@ public class WaitlistService {
 
             if (offeredStart != null && offeredEnd != null) {
                 offerNextWaitlistUser(
-                        waitlist.getEquipment().getId(),
+                        equipment.getId(),
                         offeredStart,
                         offeredEnd
                 );
@@ -370,7 +408,7 @@ public class WaitlistService {
 
         boolean overlapping =
                 bookingRepository.existsOverlappingBooking(
-                        waitlist.getEquipment().getId(),
+                        equipment.getId(),
                         offeredStart,
                         offeredEnd,
                         blockingStatuses
@@ -382,7 +420,7 @@ public class WaitlistService {
             waitlistRepository.save(waitlist);
 
             offerNextWaitlistUser(
-                    waitlist.getEquipment().getId(),
+                    equipment.getId(),
                     offeredStart,
                     offeredEnd
             );
@@ -394,7 +432,7 @@ public class WaitlistService {
         Booking booking = new Booking();
 
         booking.setUser(waitlist.getUser());
-        booking.setEquipment(waitlist.getEquipment());
+        booking.setEquipment(equipment);
         booking.setStartTime(offeredStart);
         booking.setEndTime(offeredEnd);
         booking.setPurpose(waitlist.getPurpose());
@@ -457,8 +495,7 @@ public class WaitlistService {
     @Transactional
     public int processExpiredOffers() {
 
-        LocalDateTime now =
-                LocalDateTime.now(ZoneOffset.UTC);
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 
         List<Waitlist> expiredOffers =
                 waitlistRepository
@@ -541,5 +578,54 @@ public class WaitlistService {
         }
 
         return new WaitlistResponseDTO(savedWaitlist);
+    }
+
+    // Expire active offers that overlap a maintenance period.
+    @Transactional
+    public int expireOffersForMaintenance(
+            Long equipmentId,
+            LocalDateTime maintenanceStartUtc,
+            LocalDateTime maintenanceEndUtc) {
+
+        if (equipmentId == null
+                || maintenanceStartUtc == null
+                || maintenanceEndUtc == null
+                || !maintenanceEndUtc.isAfter(maintenanceStartUtc)) {
+            throw new IllegalArgumentException(
+                    "Valid equipment ID and maintenance period are required");
+        }
+
+        List<Waitlist> notifiedUsers =
+                waitlistRepository
+                        .findByEquipment_IdAndStatusOrderByCreatedAtAsc(
+                                equipmentId,
+                                WaitlistStatus.NOTIFIED
+                        );
+
+        int expiredCount = 0;
+
+        for (Waitlist waitlist : notifiedUsers) {
+
+            LocalDateTime offeredStart =
+                    waitlist.getOfferedStartTime();
+
+            LocalDateTime offeredEnd =
+                    waitlist.getOfferedEndTime();
+
+            if (offeredStart != null
+                    && offeredEnd != null
+                    && intervalsOverlap(
+                    maintenanceStartUtc,
+                    maintenanceEndUtc,
+                    offeredStart,
+                    offeredEnd)) {
+
+                waitlist.setStatus(WaitlistStatus.EXPIRED);
+                waitlistRepository.save(waitlist);
+                expiredCount++;
+            }
+        }
+
+        return expiredCount;
     }
 }

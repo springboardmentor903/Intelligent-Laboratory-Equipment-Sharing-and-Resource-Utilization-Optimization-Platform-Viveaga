@@ -1,6 +1,7 @@
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+
 import {
     LayoutDashboard,
     FlaskConical,
@@ -12,7 +13,31 @@ import {
     ShieldCheck,
     Activity,
     ListChecks,
+    ClipboardList,
+    Wrench,
+    CalendarClock,
+    BarChart3,
+    ReceiptIndianRupee,
+    ChartColumn,
+    Wallet,
+    FileText,
+    ListTodo,
+    Users,
+    CircleDollarSign,
+    Bell,
+    SlidersHorizontal,
+    UserRound,
 } from "lucide-react";
+
+import api from "../api";
+import { disconnectWebSocket, subscribeNotificationCount } from "../websocket";
+import { clearStoredPushToken, getStoredPushToken } from "../firebaseConfig";
+import {
+    getNotificationIcon,
+    isWarningNotification,
+    resolveNotificationDestination,
+} from "../notifications/notificationNavigation";
+import "../notifications/Notifications.css";
 import "./DashboardLayout.css";
 
 // ==========================================
@@ -54,12 +79,132 @@ const navItems = [
         icon: CalendarCheck,
     },
     {
+        label: "My Usage Cost",
+        path: "/my-usage-cost",
+        icon: ReceiptIndianRupee,
+        allowedRoles: [
+            "RESEARCHER_STUDENT",
+            "LAB_TECHNICIAN",
+            "LAB_MANAGER",
+            "DEPARTMENT_HEAD",
+            "INSTITUTION_ADMINISTRATOR",
+        ],
+    },
+    {
+        label: "Usage Charges",
+        path: "/charges",
+        icon: ReceiptIndianRupee,
+        allowedRoles: ["INSTITUTION_ADMINISTRATOR"],
+    },
+    {
+        label: "Cost Overview",
+        path: "/cost-overview",
+        icon: ChartColumn,
+        allowedRoles: [
+            "INSTITUTION_ADMINISTRATOR",
+            "LAB_MANAGER",
+            "DEPARTMENT_HEAD",
+        ],
+    },
+    {
+        label: "Department Budgets",
+        path: "/department-budgets",
+        icon: Wallet,
+        allowedRoles: [
+            "INSTITUTION_ADMINISTRATOR",
+            "DEPARTMENT_HEAD",
+        ],
+    },
+    {
+        label: "Invoices",
+        path: "/invoices",
+        icon: FileText,
+        allowedRoles: [
+            "INSTITUTION_ADMINISTRATOR",
+            "DEPARTMENT_HEAD",
+        ],
+    },
+    {
+        label: "Financial Summary",
+        path: "/financial-summary",
+        icon: CircleDollarSign,
+        allowedRoles: ["INSTITUTION_ADMINISTRATOR"],
+    },
+    {
         label: "My Waitlist",
         path: "/waitlist",
         icon: ListChecks,
         allowedRoles: [
             "RESEARCHER_STUDENT",
             "DEPARTMENT_HEAD",
+        ],
+    },
+    {
+        label: "Maintenance Requests",
+        path: "/maintenance-requests",
+        icon: Wrench,
+        allowedRoles: [
+            "RESEARCHER_STUDENT",
+            "DEPARTMENT_HEAD",
+            "LAB_TECHNICIAN",
+            "LAB_MANAGER",
+            "INSTITUTION_ADMINISTRATOR",
+        ],
+    },
+    {
+        label: "Work Orders",
+        path: "/work-orders",
+        icon: ClipboardList,
+        allowedRoles: [
+            "LAB_MANAGER",
+            "LAB_TECHNICIAN",
+            "INSTITUTION_ADMINISTRATOR",
+        ],
+    },
+    {
+        label: "Preventive Schedules",
+        path: "/preventive-schedules",
+        icon: CalendarClock,
+        allowedRoles: [
+            "LAB_MANAGER",
+            "INSTITUTION_ADMINISTRATOR",
+        ],
+    },
+    {
+        label: "Maintenance Analytics",
+        path: "/maintenance-analytics",
+        icon: BarChart3,
+        allowedRoles: [
+            "LAB_MANAGER",
+            "INSTITUTION_ADMINISTRATOR",
+            "DEPARTMENT_HEAD",
+            "LAB_TECHNICIAN",
+        ],
+    },
+    {
+        label: "My Tasks",
+        path: "/my-tasks",
+        icon: ListTodo,
+        allowedRoles: ["LAB_TECHNICIAN"],
+    },
+    {
+        label: "Calibration",
+        path: "/calibration",
+        icon: ShieldCheck,
+        allowedRoles: [
+            "LAB_MANAGER",
+            "INSTITUTION_ADMINISTRATOR",
+            "DEPARTMENT_HEAD",
+            "LAB_TECHNICIAN",
+        ],
+    },
+    {
+        label: "Technicians",
+        path: "/technicians",
+        icon: Users,
+        allowedRoles: [
+            "LAB_MANAGER",
+            "INSTITUTION_ADMINISTRATOR",
         ],
     },
     {
@@ -78,6 +223,21 @@ const navItems = [
             "DEPARTMENT_HEAD",
         ],
     },
+    {
+        label: "Notifications",
+        path: "/notifications",
+        icon: Bell,
+    },
+    {
+        label: "Notification Preferences",
+        path: "/notification-preferences",
+        icon: SlidersHorizontal,
+    },
+    {
+        label: "My Profile",
+        path: "/profile",
+        icon: UserRound,
+    },
 ];
 
 // ==========================================
@@ -88,25 +248,239 @@ export default function DashboardLayout({ title, children }) {
     const navigate = useNavigate();
     const location = useLocation();
 
-    const [menuOpen, setMenuOpen] = useState(false);
-
+    const token = sessionStorage.getItem("token");
+    const userId = sessionStorage.getItem("userId") || "";
     const role = sessionStorage.getItem("userRole");
 
-    const userName =
-        sessionStorage.getItem("userName") || "User";
-
-    const dashboardPath = dashboardRoutes[role] || "/";
-
-    // ==========================================
-    // FORMATTED ROLE
-    // ==========================================
+    const userName = sessionStorage.getItem("userName") || "User";
 
     const formattedRole = (role || "USER")
         .replaceAll("_", " ")
         .toLowerCase()
-        .replace(/\b\w/g, (letter) =>
-            letter.toUpperCase()
+        .replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+    const [menuOpen, setMenuOpen] = useState(false);
+
+    const [notifState, setNotifState] = useState({
+        ownerUserId: userId,
+        unreadCount: 0,
+        latestNotifications: [],
+    });
+
+    const [dropdownOpen, setDropdownOpen] = useState(false);
+    const [loadingDropdown, setLoadingDropdown] = useState(false);
+
+    const bellWrapperRef = useRef(null);
+    const dropdownOpenRef = useRef(false);
+
+    useEffect(() => {
+        dropdownOpenRef.current = dropdownOpen;
+    }, [dropdownOpen]);
+
+    const unreadCount =
+        notifState.ownerUserId === userId
+            ? notifState.unreadCount
+            : 0;
+
+    const latestNotifications =
+        notifState.ownerUserId === userId
+            ? notifState.latestNotifications
+            : [];
+
+    const dashboardPath = dashboardRoutes[role] || "/";
+
+    // ==========================================
+    // FETCH UNREAD NOTIFICATION COUNT
+    // ==========================================
+
+    const fetchUnreadCount = useCallback(async () => {
+        const currentToken = sessionStorage.getItem("token");
+        const currentUid = sessionStorage.getItem("userId") || "";
+
+        if (!currentToken) return;
+
+        try {
+            const res = await api.get("/notifications/unread-count");
+
+            const count = Number(res.data?.unreadCount || 0);
+
+            setNotifState((prev) => ({
+                ownerUserId: currentUid,
+                unreadCount: count,
+                latestNotifications:
+                    prev.ownerUserId === currentUid
+                        ? prev.latestNotifications
+                        : [],
+            }));
+        } catch {
+            // Ignore transient notification errors.
+        }
+    }, []);
+
+    // ==========================================
+    // FETCH LATEST NOTIFICATIONS
+    // ==========================================
+
+    const fetchLatestNotifications = useCallback(async () => {
+        const currentToken = sessionStorage.getItem("token");
+        const currentUid = sessionStorage.getItem("userId") || "";
+
+        if (!currentToken) return;
+
+        setLoadingDropdown(true);
+
+        try {
+            const res = await api.get("/notifications", {
+                params: {
+                    page: 0,
+                    size: 5,
+                    unreadOnly: false,
+                },
+            });
+
+            const items = Array.isArray(res.data?.content)
+                ? res.data.content
+                : [];
+
+            setNotifState((prev) => ({
+                ownerUserId: currentUid,
+                unreadCount:
+                    prev.ownerUserId === currentUid
+                        ? prev.unreadCount
+                        : 0,
+                latestNotifications: items,
+            }));
+        } catch {
+            setNotifState((prev) => ({
+                ownerUserId: currentUid,
+                unreadCount:
+                    prev.ownerUserId === currentUid
+                        ? prev.unreadCount
+                        : 0,
+                latestNotifications: [],
+            }));
+        } finally {
+            setLoadingDropdown(false);
+        }
+    }, []);
+
+    // ==========================================
+    // NOTIFICATION EFFECT
+    // ==========================================
+
+    useEffect(() => {
+        if (!token) return undefined;
+
+        let cancelled = false;
+
+        const loadInitialCount = async () => {
+            const currentUid = sessionStorage.getItem("userId") || "";
+
+            try {
+                const res = await api.get("/notifications/unread-count");
+
+                if (!cancelled) {
+                    setNotifState({
+                        ownerUserId: currentUid,
+                        unreadCount: Number(
+                            res.data?.unreadCount || 0
+                        ),
+                        latestNotifications: [],
+                    });
+                }
+            } catch {
+                // Ignore transient errors.
+            }
+        };
+
+        loadInitialCount();
+
+        const unsubscribeWs = subscribeNotificationCount(
+            (payload) => {
+                const currentUid =
+                    sessionStorage.getItem("userId") || "";
+
+                if (typeof payload?.unreadCount === "number") {
+                    setNotifState((prev) => ({
+                        ownerUserId: currentUid,
+                        unreadCount: payload.unreadCount,
+                        latestNotifications:
+                            prev.ownerUserId === currentUid
+                                ? prev.latestNotifications
+                                : [],
+                    }));
+                } else {
+                    fetchUnreadCount();
+                }
+
+                if (dropdownOpenRef.current) {
+                    fetchLatestNotifications();
+                }
+            }
         );
+
+        const pollTimer = setInterval(
+            fetchUnreadCount,
+            60000
+        );
+
+        const handleLocalUpdate = () => {
+            fetchUnreadCount();
+
+            if (dropdownOpenRef.current) {
+                fetchLatestNotifications();
+            }
+        };
+
+        window.addEventListener(
+            "labresource:notifications-updated",
+            handleLocalUpdate
+        );
+
+        return () => {
+            cancelled = true;
+
+            unsubscribeWs();
+            clearInterval(pollTimer);
+
+            window.removeEventListener(
+                "labresource:notifications-updated",
+                handleLocalUpdate
+            );
+        };
+    }, [
+        token,
+        userId,
+        fetchUnreadCount,
+        fetchLatestNotifications,
+    ]);
+
+    // ==========================================
+    // OUTSIDE CLICK
+    // ==========================================
+
+    useEffect(() => {
+        const handleOutsideClick = (event) => {
+            if (
+                bellWrapperRef.current &&
+                !bellWrapperRef.current.contains(event.target)
+            ) {
+                setDropdownOpen(false);
+            }
+        };
+
+        document.addEventListener(
+            "mousedown",
+            handleOutsideClick
+        );
+
+        return () => {
+            document.removeEventListener(
+                "mousedown",
+                handleOutsideClick
+            );
+        };
+    }, []);
 
     // ==========================================
     // ROLE-BASED NAVIGATION
@@ -117,10 +491,6 @@ export default function DashboardLayout({ title, children }) {
             !item.allowedRoles ||
             item.allowedRoles.includes(role)
     );
-
-    // ==========================================
-    // NAVIGATION HANDLER
-    // ==========================================
 
     const handleNavigation = (item) => {
         const destination =
@@ -136,16 +506,112 @@ export default function DashboardLayout({ title, children }) {
     // LOGOUT
     // ==========================================
 
-    const handleLogout = () => {
-        sessionStorage.removeItem("token");
-        sessionStorage.removeItem("userRole");
-        sessionStorage.removeItem("userName");
-        sessionStorage.removeItem("userId");
-        sessionStorage.removeItem("email");
+    const handleLogout = async () => {
+        const currentPushToken = getStoredPushToken();
 
-        setMenuOpen(false);
+        if (
+            currentPushToken &&
+            sessionStorage.getItem("token")
+        ) {
+            try {
+                await api.post(
+                    "/notification-devices/unregister",
+                    {
+                        deviceToken: currentPushToken,
+                    }
+                );
+            } catch {
+                // Best-effort device cleanup.
+            }
+        }
 
-        navigate("/", { replace: true });
+        clearStoredPushToken();
+
+        setNotifState({
+            ownerUserId: "",
+            unreadCount: 0,
+            latestNotifications: [],
+        });
+
+        setDropdownOpen(false);
+
+        disconnectWebSocket();
+
+        [
+            "token",
+            "userRole",
+            "userName",
+            "userId",
+            "email",
+            "institutionId",
+        ].forEach((key) => {
+            sessionStorage.removeItem(key);
+        });
+
+        window.location.replace("/");
+    };
+
+    // ==========================================
+    // NOTIFICATION BELL
+    // ==========================================
+
+    const handleToggleBell = () => {
+        const nextOpen = !dropdownOpen;
+
+        setDropdownOpen(nextOpen);
+
+        if (nextOpen) {
+            fetchLatestNotifications();
+            fetchUnreadCount();
+        }
+    };
+
+    // ==========================================
+    // NOTIFICATION CLICK
+    // ==========================================
+
+    const handleNotificationItemClick = async (item) => {
+        setDropdownOpen(false);
+
+        if (!item.readStatus) {
+            try {
+                await api.patch(
+                    `/notifications/${item.id}/read`
+                );
+
+                const currentUid =
+                    sessionStorage.getItem("userId") || "";
+
+                setNotifState((prev) => ({
+                    ownerUserId: currentUid,
+
+                    unreadCount: Math.max(
+                        0,
+                        (
+                            prev.ownerUserId === currentUid
+                                ? prev.unreadCount
+                                : 1
+                        ) - 1
+                    ),
+
+                    latestNotifications: (
+                        prev.ownerUserId === currentUid
+                            ? prev.latestNotifications
+                            : []
+                    ).map((n) =>
+                        n.id === item.id
+                            ? { ...n, readStatus: true }
+                            : n
+                    ),
+                }));
+            } catch {
+                // Continue navigation.
+            }
+        }
+
+        navigate(
+            resolveNotificationDestination(item, role)
+        );
     };
 
     // ==========================================
@@ -166,9 +632,7 @@ export default function DashboardLayout({ title, children }) {
                 />
             )}
 
-            {/* ==================================
-                SIDEBAR
-            ================================== */}
+            {/* SIDEBAR */}
 
             <aside
                 className={`dashboard-sidebar ${
@@ -176,7 +640,7 @@ export default function DashboardLayout({ title, children }) {
                 }`}
             >
 
-                {/* Sidebar Brand */}
+                {/* SIDEBAR BRAND */}
 
                 <div className="sidebar-brand">
 
@@ -200,7 +664,7 @@ export default function DashboardLayout({ title, children }) {
 
                 </div>
 
-                {/* Navigation */}
+                {/* NAVIGATION */}
 
                 <div className="sidebar-section-label">
                     MAIN MENU
@@ -217,7 +681,14 @@ export default function DashboardLayout({ title, children }) {
                                 : item.path;
 
                         const isActive =
-                            location.pathname === destination;
+                            location.pathname === destination ||
+                            (
+                                item.path &&
+                                item.path !== "/" &&
+                                location.pathname.startsWith(
+                                    item.path + "/"
+                                )
+                            );
 
                         return (
                             <button
@@ -231,19 +702,14 @@ export default function DashboardLayout({ title, children }) {
                                 }
                             >
                                 <Icon size={19} />
-
-                                <span>
-                                    {item.label}
-                                </span>
+                                <span>{item.label}</span>
                             </button>
                         );
                     })}
 
                 </nav>
 
-                {/* ==================================
-                    BOTTOM USER DETAILS AND LOGOUT
-                ================================== */}
+                {/* USER DETAILS AND LOGOUT */}
 
                 <div className="sidebar-bottom">
 
@@ -273,9 +739,7 @@ export default function DashboardLayout({ title, children }) {
 
             </aside>
 
-            {/* ==================================
-                MAIN DASHBOARD
-            ================================== */}
+            {/* MAIN DASHBOARD */}
 
             <main className="dashboard-main">
 
@@ -287,7 +751,7 @@ export default function DashboardLayout({ title, children }) {
                         type="button"
                         className="mobile-menu-button"
                         onClick={() => setMenuOpen(true)}
-                        aria-label="Open menu"
+                        aria-label="Open navigation menu"
                     >
                         <Menu size={23} />
                     </button>
@@ -302,15 +766,209 @@ export default function DashboardLayout({ title, children }) {
 
                     </div>
 
-                    <div className="topbar-profile">
+                    {/* TOPBAR PROFILE */}
 
-                        <div className="topbar-avatar">
+                    <div
+                        className="topbar-profile"
+                        style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 12,
+                        }}
+                    >
+
+                        <div
+                            className="notification-bell-wrapper"
+                            ref={bellWrapperRef}
+                        >
+
+                            <button
+                                type="button"
+                                className="notification-bell-button"
+                                aria-label="Notifications"
+                                aria-expanded={dropdownOpen}
+                                onClick={handleToggleBell}
+                            >
+                                <Bell size={19} />
+
+                                {unreadCount > 0 && (
+                                    <span className="notification-bell-badge">
+                                        {unreadCount > 99
+                                            ? "99+"
+                                            : unreadCount}
+                                    </span>
+                                )}
+                            </button>
+
+                            {/* NOTIFICATION DROPDOWN */}
+
+                            {dropdownOpen && (
+                                <div
+                                    className="notification-dropdown"
+                                    role="dialog"
+                                    aria-label="Latest notifications"
+                                >
+
+                                    <div className="notification-dropdown-header">
+                                        <h3>Notifications</h3>
+
+                                        <span
+                                            style={{
+                                                fontSize: 12,
+                                                color: "#64748b",
+                                            }}
+                                        >
+                                            {unreadCount} unread
+                                        </span>
+                                    </div>
+
+                                    <div className="notification-dropdown-list">
+
+                                        {loadingDropdown ? (
+                                            <div className="notification-dropdown-empty">
+                                                Loading latest notifications...
+                                            </div>
+                                        ) : latestNotifications.length === 0 ? (
+                                            <div className="notification-dropdown-empty">
+                                                No notifications yet.
+                                            </div>
+                                        ) : (
+                                            latestNotifications.map(
+                                                (item) => {
+                                                    const Icon =
+                                                        getNotificationIcon(
+                                                            item.notificationType
+                                                        );
+
+                                                    const warning =
+                                                        isWarningNotification(
+                                                            item
+                                                        );
+
+                                                    return (
+                                                        <button
+                                                            key={item.id}
+                                                            type="button"
+                                                            className={`notification-dropdown-item ${
+                                                                !item.readStatus
+                                                                    ? "is-unread"
+                                                                    : ""
+                                                            } ${
+                                                                warning
+                                                                    ? "is-warning"
+                                                                    : ""
+                                                            }`}
+                                                            onClick={() =>
+                                                                handleNotificationItemClick(
+                                                                    item
+                                                                )
+                                                            }
+                                                        >
+
+                                                            <div className="notification-dropdown-item-icon">
+                                                                <Icon size={16} />
+                                                            </div>
+
+                                                            <div className="notification-dropdown-item-body">
+
+                                                                <p className="notification-dropdown-item-title">
+                                                                    {item.title}
+                                                                </p>
+
+                                                                <p className="notification-dropdown-item-msg">
+                                                                    {item.message}
+                                                                </p>
+
+                                                                <span className="notification-dropdown-item-time">
+                                                                    {item.createdAt
+                                                                        ? new Date(
+                                                                            item.createdAt
+                                                                        ).toLocaleString(
+                                                                            "en-IN",
+                                                                            {
+                                                                                day: "2-digit",
+                                                                                month: "short",
+                                                                                hour: "2-digit",
+                                                                                minute: "2-digit",
+                                                                            }
+                                                                        )
+                                                                        : ""}
+                                                                </span>
+
+                                                            </div>
+
+                                                        </button>
+                                                    );
+                                                }
+                                            )
+                                        )}
+
+                                    </div>
+
+                                    <div className="notification-dropdown-footer">
+
+                                        <button
+                                            type="button"
+                                            className="notification-link-btn"
+                                            onClick={() => {
+                                                setDropdownOpen(false);
+                                                navigate(
+                                                    "/notification-preferences"
+                                                );
+                                            }}
+                                        >
+                                            Preferences
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            className="notification-link-btn"
+                                            onClick={() => {
+                                                setDropdownOpen(false);
+                                                navigate("/notifications");
+                                            }}
+                                        >
+                                            View All
+                                        </button>
+
+                                    </div>
+
+                                </div>
+                            )}
+
+                        </div>
+
+                        {/* PROFILE AVATAR */}
+
+                        <div
+                            className="topbar-avatar"
+                            role="button"
+                            tabIndex={0}
+                            title="My Profile"
+                            style={{ cursor: "pointer" }}
+                            onClick={() => navigate("/profile")}
+                            onKeyDown={(e) => {
+                                if (
+                                    e.key === "Enter" ||
+                                    e.key === " "
+                                ) {
+                                    e.preventDefault();
+                                    navigate("/profile");
+                                }
+                            }}
+                        >
                             {userName.charAt(0).toUpperCase()}
                         </div>
 
                     </div>
 
                 </header>
+
+                {/* USER NAME ONLY */}
+
+                <section className="personalized-welcome">
+                    <h2>{userName}</h2>
+                </section>
 
                 {/* PAGE CONTENT */}
 

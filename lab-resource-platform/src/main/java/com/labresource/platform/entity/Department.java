@@ -2,6 +2,7 @@
 package com.labresource.platform.entity;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 
 @Entity
 @Table(
@@ -24,6 +25,9 @@ public class Department {
     @JoinColumn(name = "institution_id", nullable = false)
     @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private Institution institution;
+
+    @Column(name = "target_utilization", precision = 5, scale = 2)
+    private BigDecimal targetUtilization;
 
     public Department() {
     }
@@ -50,5 +54,13 @@ public class Department {
 
     public void setInstitution(Institution institution) {
         this.institution = institution;
+    }
+
+    public BigDecimal getTargetUtilization() {
+        return targetUtilization;
+    }
+
+    public void setTargetUtilization(BigDecimal targetUtilization) {
+        this.targetUtilization = targetUtilization;
     }
 }

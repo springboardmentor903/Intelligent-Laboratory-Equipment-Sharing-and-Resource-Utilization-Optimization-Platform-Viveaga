@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 public interface WaitlistRepository
@@ -73,6 +74,53 @@ public interface WaitlistRepository
             @Param("now") LocalDateTime now,
             @Param("requestedStartTime") LocalDateTime requestedStartTime,
             @Param("requestedEndTime") LocalDateTime requestedEndTime
+    );
+
+    @Query("""
+        SELECT w.status, COUNT(w)
+        FROM Waitlist w
+        WHERE w.user.id = :userId
+        GROUP BY w.status
+    """)
+    List<Object[]> countGroupedByStatusForUser(@Param("userId") Long userId);
+
+    @Query("""
+        SELECT w
+        FROM Waitlist w
+        JOIN FETCH w.equipment e
+        JOIN FETCH w.user u
+        WHERE u.id = :userId
+          AND w.status = com.labresource.platform.entity.WaitlistStatus.NOTIFIED
+          AND (w.offerExpiresAt IS NULL OR w.offerExpiresAt > :nowUtc)
+        ORDER BY w.offerExpiresAt ASC, w.createdAt DESC
+    """)
+    List<Waitlist> findActiveOffersForUser(
+            @Param("userId") Long userId,
+            @Param("nowUtc") LocalDateTime nowUtc
+    );
+
+    @Query("""
+        SELECT w.equipment.category.id, COUNT(w)
+        FROM Waitlist w
+        WHERE w.equipment.department.institution.id = :institutionId
+          AND w.createdAt >= :sinceUtc
+        GROUP BY w.equipment.category.id
+    """)
+    List<Object[]> countWaitlistByCategoryForInstitutionSince(
+            @Param("institutionId") Long institutionId,
+            @Param("sinceUtc") LocalDateTime sinceUtc
+    );
+
+    @Query("""
+        SELECT w.equipment.id, COUNT(w)
+        FROM Waitlist w
+        WHERE w.equipment.id IN :equipmentIds
+          AND w.createdAt >= :sinceUtc
+        GROUP BY w.equipment.id
+    """)
+    List<Object[]> countWaitlistByEquipmentIdsSince(
+            @Param("equipmentIds") Collection<Long> equipmentIds,
+            @Param("sinceUtc") LocalDateTime sinceUtc
     );
 
 }

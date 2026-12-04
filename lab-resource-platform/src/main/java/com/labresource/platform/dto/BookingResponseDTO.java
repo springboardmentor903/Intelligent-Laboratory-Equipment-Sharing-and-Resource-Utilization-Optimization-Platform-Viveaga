@@ -30,6 +30,7 @@ public class BookingResponseDTO {
     private String purpose;
     private BookingStatus status;
     private UsageMode usageMode;
+    private String cancellationReason;
     private LocalDateTime createdAt;
 
     public BookingResponseDTO() {
@@ -74,6 +75,7 @@ public class BookingResponseDTO {
         dto.purpose = booking.getPurpose();
         dto.status = booking.getStatus();
         dto.usageMode = booking.getUsageMode();
+        dto.cancellationReason = booking.getCancellationReason();
 
         dto.createdAt = convertUtcToPlatformTime(
                 booking.getCreatedAt());
@@ -131,6 +133,10 @@ public class BookingResponseDTO {
 
     public UsageMode getUsageMode() {
         return usageMode;
+    }
+
+    public String getCancellationReason() {
+        return cancellationReason;
     }
 
     public LocalDateTime getCreatedAt() {

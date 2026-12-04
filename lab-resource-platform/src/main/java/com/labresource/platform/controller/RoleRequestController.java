@@ -66,19 +66,22 @@ public class RoleRequestController {
     public RoleRequestResponse reviewRequest(
             Authentication authentication,
             @PathVariable Long id,
-            @RequestBody Map<String, Boolean> body) {
+            @RequestBody Map<String, Object> body) {
 
-        Boolean approved = body.get("approved");
-
-        if (approved == null) {
+        Object approvedRaw = body.get("approved");
+        if (!(approvedRaw instanceof Boolean approved)) {
             throw new IllegalArgumentException(
                     "The approved field must be true or false");
         }
 
+        Object reasonRaw = body.get("reason");
+        String reason = reasonRaw != null ? reasonRaw.toString() : null;
+
         return roleRequestService.reviewRequest(
                 authentication.getName(),
                 id,
-                approved
+                approved,
+                reason
         );
     }
 }

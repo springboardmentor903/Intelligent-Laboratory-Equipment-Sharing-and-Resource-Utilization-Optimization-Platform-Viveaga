@@ -1,4 +1,3 @@
-
 package com.labresource.platform.service;
 
 import com.labresource.platform.dto.BookingSuggestionDTO;
@@ -40,6 +39,10 @@ public class BookingService {
     private final SharingAgreementRepository sharingAgreementRepository;
     private final EquipmentOperatingHoursRepository operatingHoursRepository;
 
+    // NEW: Usage charge service
+    private final UsageChargeService usageChargeService;
+    private final NotificationService notificationService;
+
     public BookingService(
             BookingRepository bookingRepository,
             WaitlistRepository waitlistRepository,
@@ -52,7 +55,9 @@ public class BookingService {
             ZoneId platformTimeZone,
             EquipmentAccessGrantRepository accessGrantRepository,
             SharingAgreementRepository sharingAgreementRepository,
-            EquipmentOperatingHoursRepository operatingHoursRepository) {
+            EquipmentOperatingHoursRepository operatingHoursRepository,
+            UsageChargeService usageChargeService,
+            NotificationService notificationService) {
 
         this.bookingRepository = bookingRepository;
         this.waitlistRepository = waitlistRepository;
@@ -66,6 +71,10 @@ public class BookingService {
         this.accessGrantRepository = accessGrantRepository;
         this.sharingAgreementRepository = sharingAgreementRepository;
         this.operatingHoursRepository = operatingHoursRepository;
+
+        // NEW
+        this.usageChargeService = usageChargeService;
+        this.notificationService = notificationService;
     }
 
     private LocalDateTime toUtc(LocalDateTime platformTime) {
@@ -75,8 +84,7 @@ public class BookingService {
     }
 
     // Create normal booking.
-// Create normal booking.
-// This method is also used by recurring bookings.
+    // This method is also used by recurring bookings.
     @Transactional
     public Booking createBooking(
             Long userId,
@@ -96,6 +104,7 @@ public class BookingService {
                 null
         );
     }
+
     // Create normal or external shared-equipment booking.
     @Transactional
     public Booking createBooking(
@@ -120,7 +129,7 @@ public class BookingService {
 
         LocalDateTime platformNow = LocalDateTime.now(platformTimeZone);
 
-        if (startTime.isBefore(platformNow)) {
+        if (startTime.isBefore(platformNow)){
             throw new IllegalArgumentException(
                     "Booking start time must be in the future");
         }
@@ -473,10 +482,6 @@ public class BookingService {
         return bookingRepository.save(booking);
     }
 
-
-
-
-
     // Create recurring bookings.
     @Transactional
     public List<Booking> createRecurringBookings(
@@ -600,6 +605,28 @@ public class BookingService {
 
         Booking savedBooking = bookingRepository.save(booking);
 
+        if (savedBooking.getEquipment() != null
+                && savedBooking.getEquipment().getDepartment() != null
+                && savedBooking.getEquipment().getDepartment().getInstitution() != null) {
+            Long ownerInstitutionId = savedBooking.getEquipment().getDepartment().getInstitution().getId();
+            List<User> managers = notificationService.findInstitutionUsersByRoles(
+                    ownerInstitutionId, List.of(Role.LAB_MANAGER))
+                    .stream()
+                    .filter(m -> !m.getId().equals(userId))
+                    .toList();
+            notificationService.notifyUsers(
+                    managers,
+                    NotificationType.BOOKING_CANCELLED,
+                    "Booking cancelled: " + savedBooking.getEquipment().getName(),
+                    String.format("%s cancelled booking #%d for %s.",
+                            savedBooking.getUser().getFullName(),
+                            savedBooking.getId(),
+                            savedBooking.getEquipment().getName()),
+                    "BOOKING",
+                    savedBooking.getId()
+            );
+        }
+
         waitlistService.offerNextWaitlistUser(
                 booking.getEquipment().getId(),
                 booking.getStartTime(),
@@ -669,6 +696,17 @@ public class BookingService {
         savedBooking.getEquipment().getName();
         savedBooking.getEquipment().getAssetTag();
 
+        notificationService.notifyUser(
+                savedBooking.getUser(),
+                NotificationType.BOOKING_CONFIRMED,
+                "Booking confirmed: " + savedBooking.getEquipment().getName(),
+                String.format("Your booking #%d for %s has been approved.",
+                        savedBooking.getId(),
+                        savedBooking.getEquipment().getName()),
+                "BOOKING",
+                savedBooking.getId()
+        );
+
         return savedBooking;
     }
 
@@ -710,7 +748,20 @@ public class BookingService {
             booking.getEquipment().getAssetTag();
         }
 
-        return bookingRepository.saveAll(bookings);
+        List<Booking> savedBookings = bookingRepository.saveAll(bookings);
+        for (Booking b : savedBookings) {
+            notificationService.notifyUser(
+                    b.getUser(),
+                    NotificationType.BOOKING_CONFIRMED,
+                    "Booking confirmed: " + b.getEquipment().getName(),
+                    String.format("Your recurring booking #%d for %s has been approved.",
+                            b.getId(),
+                            b.getEquipment().getName()),
+                    "BOOKING",
+                    b.getId()
+            );
+        }
+        return savedBookings;
     }
 
     // Reject booking.
@@ -731,6 +782,17 @@ public class BookingService {
         booking.setStatus(BookingStatus.REJECTED);
 
         Booking savedBooking = bookingRepository.save(booking);
+
+        notificationService.notifyUser(
+                savedBooking.getUser(),
+                NotificationType.BOOKING_REJECTED,
+                "Booking rejected: " + savedBooking.getEquipment().getName(),
+                String.format("Your booking #%d for %s was rejected by the Lab Manager.",
+                        savedBooking.getId(),
+                        savedBooking.getEquipment().getName()),
+                "BOOKING",
+                savedBooking.getId()
+        );
 
         waitlistService.offerNextWaitlistUser(
                 booking.getEquipment().getId(),
@@ -789,6 +851,17 @@ public class BookingService {
             booking.getEquipment().getId();
             booking.getEquipment().getName();
             booking.getEquipment().getAssetTag();
+
+            notificationService.notifyUser(
+                    booking.getUser(),
+                    NotificationType.BOOKING_REJECTED,
+                    "Booking rejected: " + booking.getEquipment().getName(),
+                    String.format("Your recurring booking #%d for %s was rejected by the Lab Manager.",
+                            booking.getId(),
+                            booking.getEquipment().getName()),
+                    "BOOKING",
+                    booking.getId()
+            );
         }
 
         return savedBookings;
@@ -904,6 +977,10 @@ public class BookingService {
 
         Booking savedBooking = bookingRepository.save(booking);
 
+        // NEW: Automatically create a usage charge on checkout.
+        // Uses saved actual duration from UsageLog.
+        usageChargeService.createCharge(savedBooking, usageLog);
+
         if (booking.getEndTime().isAfter(now)) {
             waitlistService.offerNextWaitlistUser(
                     equipment.getId(),
@@ -915,6 +992,57 @@ public class BookingService {
         liveEquipmentWebSocketService.broadcastEquipmentStatus();
 
         return savedBooking;
+    }
+
+    // Cancel pending and approved bookings that overlap maintenance.
+    // Do not trigger waitlist offers while equipment is under maintenance.
+    @Transactional
+    public List<Booking> cancelBookingsForMaintenance(
+            Long equipmentId,
+            LocalDateTime maintenanceStart,
+            LocalDateTime maintenanceEnd) {
+
+        if (equipmentId == null
+                || maintenanceStart == null
+                || maintenanceEnd == null
+                || !maintenanceEnd.isAfter(maintenanceStart)) {
+            throw new IllegalArgumentException(
+                    "Valid equipment ID and maintenance period are required");
+        }
+
+        List<BookingStatus> cancellableStatuses = List.of(
+                BookingStatus.PENDING,
+                BookingStatus.APPROVED
+        );
+
+        List<Booking> affectedBookings =
+                bookingRepository.findOverlappingBookings(
+                        equipmentId,
+                        maintenanceStart,
+                        maintenanceEnd,
+                        cancellableStatuses
+                );
+
+        for (Booking booking : affectedBookings) {
+            booking.setStatus(BookingStatus.CANCELLED);
+            booking.setCancellationReason(
+                    "Equipment under maintenance");
+        }
+
+        List<Booking> savedAffected = bookingRepository.saveAll(affectedBookings);
+        for (Booking b : savedAffected) {
+            notificationService.notifyUser(
+                    b.getUser(),
+                    NotificationType.BOOKING_CANCELLED_MAINTENANCE,
+                    "Booking cancelled due to maintenance: " + b.getEquipment().getName(),
+                    String.format("Your booking #%d for %s was cancelled because the equipment entered scheduled maintenance.",
+                            b.getId(),
+                            b.getEquipment().getName()),
+                    "BOOKING",
+                    b.getId()
+            );
+        }
+        return savedAffected;
     }
 
     // Suggest alternative booking slots.

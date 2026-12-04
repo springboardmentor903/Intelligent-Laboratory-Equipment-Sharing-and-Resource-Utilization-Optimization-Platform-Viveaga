@@ -1,13 +1,16 @@
-
 package com.labresource.platform.controller;
 
-import com.labresource.platform.entity.CalibrationRecord;
-import com.labresource.platform.entity.Equipment;
-import com.labresource.platform.repository.CalibrationRecordRepository;
-import com.labresource.platform.repository.EquipmentRepository;
+import com.labresource.platform.dto.CalibrationCreateDTO;
+import com.labresource.platform.dto.CalibrationRecordDTO;
+import com.labresource.platform.entity.User;
+import com.labresource.platform.repository.UserRepository;
+import com.labresource.platform.service.CalibrationService;
 
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -15,59 +18,43 @@ import java.util.List;
 @RequestMapping("/api/equipment/{equipmentId}/calibrations")
 public class CalibrationRecordController {
 
-    private final CalibrationRecordRepository calibrationRepository;
-    private final EquipmentRepository equipmentRepository;
+    private final CalibrationService calibrationService;
+    private final UserRepository userRepository;
 
     public CalibrationRecordController(
-            CalibrationRecordRepository calibrationRepository,
-            EquipmentRepository equipmentRepository) {
-        this.calibrationRepository = calibrationRepository;
-        this.equipmentRepository = equipmentRepository;
+            CalibrationService calibrationService,
+            UserRepository userRepository) {
+        this.calibrationService = calibrationService;
+        this.userRepository = userRepository;
     }
 
-    // Get calibration records for equipment
     @GetMapping
-    public List<CalibrationRecord> getCalibrations(
-            @PathVariable Long equipmentId) {
+    public List<CalibrationRecordDTO> getCalibrations(
+            @PathVariable Long equipmentId,
+            Authentication authentication) {
 
-        if (!equipmentRepository.existsById(equipmentId)) {
-            throw new RuntimeException(
-                    "Equipment not found with ID: " + equipmentId);
-        }
-
-        return calibrationRepository.findByEquipment_Id(equipmentId);
+        User user = getAuthenticatedUser(authentication);
+        return calibrationService.getEquipmentCalibrations(equipmentId, user.getId());
     }
 
-    // Add calibration record
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public CalibrationRecord createCalibration(
+    public CalibrationRecordDTO createCalibration(
             @PathVariable Long equipmentId,
-            @RequestBody CalibrationRecord calibration) {
+            @Valid @RequestBody CalibrationCreateDTO calibration,
+            Authentication authentication) {
 
-        Equipment equipment = equipmentRepository.findById(equipmentId)
-                .orElseThrow(() -> new RuntimeException(
-                        "Equipment not found with ID: " + equipmentId));
+        User user = getAuthenticatedUser(authentication);
+        return calibrationService.recordCalibration(equipmentId, calibration, user.getId());
+    }
 
-        if (calibration.getCalibrationDate() == null
-                || calibration.getNextDueDate() == null
-                || calibration.getPerformedBy() == null
-                || calibration.getPerformedBy().isBlank()
-                || calibration.getCertificateNumber() == null
-                || calibration.getCertificateNumber().isBlank()) {
-            throw new IllegalArgumentException(
-                    "Calibration date, next due date, performed by, "
-                            + "and certificate number are required");
+    private User getAuthenticatedUser(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "User is not authenticated");
         }
-
-        if (calibration.getNextDueDate()
-                .isBefore(calibration.getCalibrationDate())) {
-            throw new IllegalArgumentException(
-                    "Next due date cannot be before calibration date");
-        }
-
-        calibration.setEquipment(equipment);
-
-        return calibrationRepository.save(calibration);
+        return userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED, "Authenticated user not found"));
     }
 }

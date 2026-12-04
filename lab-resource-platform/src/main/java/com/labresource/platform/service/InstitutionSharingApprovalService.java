@@ -21,19 +21,22 @@ public class InstitutionSharingApprovalService {
     private final SharingAgreementRepository agreementRepository;
     private final EquipmentAccessGrantRepository grantRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     public InstitutionSharingApprovalService(
             InstitutionSharingRequestRepository requestRepository,
             EquipmentSharingRepository sharingRepository,
             SharingAgreementRepository agreementRepository,
             EquipmentAccessGrantRepository grantRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            NotificationService notificationService
     ) {
         this.requestRepository = requestRepository;
         this.sharingRepository = sharingRepository;
         this.agreementRepository = agreementRepository;
         this.grantRepository = grantRepository;
         this.userRepository = userRepository;
+        this.notificationService = notificationService;
     }
 
     // CREATE A NEW INSTITUTION SHARING REQUEST
@@ -117,6 +120,20 @@ public class InstitutionSharingApprovalService {
 
         InstitutionSharingRequest savedRequest =
                 requestRepository.save(request);
+
+        List<User> partnerAdmins = notificationService.findInstitutionUsersByRoles(
+                partnerInstitutionId, List.of(Role.INSTITUTION_ADMINISTRATOR));
+        notificationService.notifyUsers(
+                partnerAdmins,
+                NotificationType.SHARING_REQUEST_SUBMITTED,
+                "Sharing request submitted: " + sharing.getEquipment().getName(),
+                String.format("%s submitted an inter-institution sharing request for %s (owned by %s).",
+                        user.getFullName(),
+                        sharing.getEquipment().getName(),
+                        sharing.getInstitution().getName()),
+                "SHARING_REQUEST",
+                savedRequest.getId()
+        );
 
         return toResponseDTO(savedRequest);
     }
@@ -204,7 +221,29 @@ public class InstitutionSharingApprovalService {
         request.setPartnerApprovedAt(LocalDateTime.now());
         request.setStatus(AgreementStatus.PENDING_OWNER_APPROVAL);
 
-        return toResponseDTO(requestRepository.save(request));
+        InstitutionSharingRequest savedRequest = requestRepository.save(request);
+
+        Long ownerInstitutionId = savedRequest.getEquipmentSharing().getInstitution().getId();
+        String equipmentName = savedRequest.getEquipmentSharing().getEquipment().getName();
+        List<User> recipients = new java.util.ArrayList<>(
+                notificationService.findInstitutionUsersByRoles(
+                        ownerInstitutionId, List.of(Role.INSTITUTION_ADMINISTRATOR))
+        );
+        if (savedRequest.getRequestedBy() != null) {
+            recipients.add(savedRequest.getRequestedBy());
+        }
+        notificationService.notifyUsers(
+                recipients,
+                NotificationType.SHARING_REQUEST_FORWARDED,
+                "Sharing request forwarded: " + equipmentName,
+                String.format("Partner approval completed by %s for %s; awaiting equipment owner institution approval.",
+                        savedRequest.getRequestingInstitution().getName(),
+                        equipmentName),
+                "SHARING_REQUEST",
+                savedRequest.getId()
+        );
+
+        return toResponseDTO(savedRequest);
     }
 
     // FINAL APPROVAL FROM THE EQUIPMENT OWNER
@@ -296,6 +335,26 @@ public class InstitutionSharingApprovalService {
 
         grantRepository.save(grant);
 
+        List<User> approvedRecipients = new java.util.ArrayList<>(
+                notificationService.findInstitutionUsersByRoles(
+                        request.getRequestingInstitution().getId(),
+                        List.of(Role.INSTITUTION_ADMINISTRATOR))
+        );
+        if (request.getRequestedBy() != null) {
+            approvedRecipients.add(request.getRequestedBy());
+        }
+        notificationService.notifyUsers(
+                approvedRecipients,
+                NotificationType.SHARING_REQUEST_APPROVED,
+                "Sharing request approved: " + sharing.getEquipment().getName(),
+                String.format("%s approved your institution's sharing request for %s. Agreement #%d is now active.",
+                        sharing.getInstitution().getName(),
+                        sharing.getEquipment().getName(),
+                        savedAgreement.getId()),
+                "SHARING_REQUEST",
+                request.getId()
+        );
+
         return toResponseDTO(request);
     }
 
@@ -335,7 +394,32 @@ public class InstitutionSharingApprovalService {
 
         request.setStatus(AgreementStatus.REJECTED);
 
-        return toResponseDTO(requestRepository.save(request));
+        InstitutionSharingRequest savedRejected = requestRepository.save(request);
+
+        String equipmentName = savedRejected.getEquipmentSharing().getEquipment().getName();
+        List<User> rejectedRecipients = new java.util.ArrayList<>(
+                notificationService.findInstitutionUsersByRoles(
+                        partnerInstitutionId, List.of(Role.INSTITUTION_ADMINISTRATOR))
+                        .stream()
+                        .filter(u -> !u.getId().equals(approver.getId()))
+                        .toList()
+        );
+        if (savedRejected.getRequestedBy() != null) {
+            rejectedRecipients.add(savedRejected.getRequestedBy());
+        }
+        notificationService.notifyUsers(
+                rejectedRecipients,
+                NotificationType.SHARING_REQUEST_REJECTED,
+                "Sharing request rejected: " + equipmentName,
+                String.format("The sharing request for %s was rejected by %s (%s).",
+                        equipmentName,
+                        approver.getFullName(),
+                        approver.getInstitution().getName()),
+                "SHARING_REQUEST",
+                savedRejected.getId()
+        );
+
+        return toResponseDTO(savedRejected);
     }
 
     // FIND REQUEST BY ID

@@ -13,9 +13,11 @@ import com.labresource.platform.repository.UserRepository;
 import com.labresource.platform.security.JwtService;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AuthService {
@@ -109,6 +111,13 @@ public class AuthService {
                                 "Invalid email or password"
                         )
                 );
+
+        if (!user.isActive()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Your account has been deactivated"
+            );
+        }
 
         // Validate password
         if (!passwordEncoder.matches(

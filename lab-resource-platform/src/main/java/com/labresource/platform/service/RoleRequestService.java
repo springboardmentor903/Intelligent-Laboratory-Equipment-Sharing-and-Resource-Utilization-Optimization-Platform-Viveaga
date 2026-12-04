@@ -8,9 +8,13 @@ import com.labresource.platform.entity.User;
 import com.labresource.platform.repository.RoleRequestRepository;
 import com.labresource.platform.repository.UserRepository;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
 
@@ -160,23 +164,48 @@ public class RoleRequestService {
                 "You are not authorized to view role requests");
     }
 
+    // Get pending requests for an institution and specific role (for dashboards)
+    @Transactional(readOnly = true)
+    public List<RoleRequestResponse> getPendingRequestsForInstitutionRole(
+            Long institutionId,
+            Role requestedRole) {
+        if (institutionId == null || requestedRole == null) {
+            return List.of();
+        }
+        return roleRequestRepository
+                .findByInstitutionAndRequestedRoleAndStatus(institutionId, requestedRole, "PENDING")
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
     // Approve or reject request
     @Transactional
     public RoleRequestResponse reviewRequest(
             String email,
             Long requestId,
             boolean approved) {
+        return reviewRequest(email, requestId, approved, null);
+    }
+
+    // Approve or reject request with optional rejection reason
+    @Transactional
+    public RoleRequestResponse reviewRequest(
+            String email,
+            Long requestId,
+            boolean approved,
+            String rejectionReason) {
 
         User admin = userRepository.findByEmail(email)
                 .orElseThrow(() ->
-                        new RuntimeException("Administrator not found"));
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Administrator not found"));
 
         RoleRequest request = roleRequestRepository.findById(requestId)
                 .orElseThrow(() ->
-                        new RuntimeException("Role request not found"));
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Role request not found"));
 
         if (!"PENDING".equals(request.getStatus())) {
-            throw new RuntimeException(
+            throw new IllegalStateException(
                     "This request has already been reviewed");
         }
 
@@ -196,7 +225,8 @@ public class RoleRequestService {
             if (admin.getInstitution() == null
                     || request.getUser().getInstitution() == null) {
 
-                throw new RuntimeException(
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
                         "Institution information is missing");
             }
 
@@ -216,7 +246,8 @@ public class RoleRequestService {
         }
 
         if (!authorized) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
                     "You are not authorized to review this request");
         }
 
@@ -226,7 +257,8 @@ public class RoleRequestService {
                 request.getAssignedTo().getId(),
                 admin.getId())) {
 
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
                     "This request is assigned to another administrator");
         }
 
@@ -240,11 +272,17 @@ public class RoleRequestService {
             userRepository.save(requestedUser);
 
             request.setStatus("APPROVED");
+            request.setRejectionReason(null);
+            request.setReviewedAt(LocalDateTime.now(ZoneOffset.UTC));
 
         } else {
 
             // Reject request
             request.setStatus("REJECTED");
+            if (rejectionReason != null && !rejectionReason.isBlank()) {
+                request.setRejectionReason(rejectionReason.trim());
+            }
+            request.setReviewedAt(LocalDateTime.now(ZoneOffset.UTC));
         }
 
         return toResponse(roleRequestRepository.save(request));
@@ -254,6 +292,10 @@ public class RoleRequestService {
     private RoleRequestResponse toResponse(RoleRequest request) {
 
         User user = request.getUser();
+        Long instId = user.getInstitution() != null ? user.getInstitution().getId() : null;
+        String instName = user.getInstitution() != null ? user.getInstitution().getName() : null;
+        Long deptId = user.getDepartment() != null ? user.getDepartment().getId() : null;
+        String deptName = user.getDepartment() != null ? user.getDepartment().getName() : null;
 
         return new RoleRequestResponse(
                 request.getId(),
@@ -262,7 +304,13 @@ public class RoleRequestService {
                 user.getEmail(),
                 request.getRequestedRole().name(),
                 request.getStatus(),
-                request.getCreatedAt()
+                request.getCreatedAt(),
+                instId,
+                instName,
+                deptId,
+                deptName,
+                request.getRejectionReason(),
+                request.getReviewedAt()
         );
     }
 }

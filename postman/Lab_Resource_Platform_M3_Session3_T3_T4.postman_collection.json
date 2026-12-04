@@ -1,0 +1,1137 @@
+{
+  "info": {
+    "name": "Lab Resource Platform – Milestone 3 Session 3 – T3 T4",
+    "_postman_id": "d4e5f6a7-8b9c-4d0e-1f2a-3b4c5d6e7f80",
+    "description": "End-to-end API, billing math, RBAC, and regression suite for Milestone 3 Session 3 (Backend T3 & T4).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Authentication & Roles",
+      "item": [
+        {
+          "name": "Login Institution A Admin",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"{{instAAdminEmail}}\",\"password\":\"{{instAAdminPassword}}\",\"institutionId\":{{instAId}}}" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                "const d = pm.response.json();",
+                "pm.expect(d.token).to.be.a('string').and.not.empty;",
+                "pm.environment.set('instAAdminToken', d.token);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Login Institution B Admin",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"{{instBAdminEmail}}\",\"password\":\"{{instBAdminPassword}}\",\"institutionId\":{{instBId}}}" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                "pm.environment.set('instBAdminToken', pm.response.json().token);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Login Department Head",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"{{deptHeadEmail}}\",\"password\":\"{{deptHeadPassword}}\",\"institutionId\":{{instAId}}}" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                "pm.environment.set('deptHeadToken', pm.response.json().token);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Login Lab Manager",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"{{labManagerEmail}}\",\"password\":\"{{labManagerPassword}}\",\"institutionId\":{{instAId}}}" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                "pm.environment.set('labManagerToken', pm.response.json().token);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Login Lab Technician",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"{{techEmail}}\",\"password\":\"{{techPassword}}\",\"institutionId\":{{instAId}}}" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                "pm.environment.set('techToken', pm.response.json().token);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Login Researcher A",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"{{researcherAEmail}}\",\"password\":\"{{researcherAPassword}}\",\"institutionId\":{{instAId}}}" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                "pm.environment.set('researcherAToken', pm.response.json().token);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Login Researcher B (External)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"{{researcherBEmail}}\",\"password\":\"{{researcherBPassword}}\",\"institutionId\":{{instBId}}}" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                "pm.environment.set('researcherBToken', pm.response.json().token);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Login Researcher Without Dept",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"{{noDeptResearcherEmail}}\",\"password\":\"{{noDeptResearcherPassword}}\",\"institutionId\":{{instAId}}}" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                "pm.environment.set('noDeptResearcherToken', pm.response.json().token);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Login No-Institution User (For UNASSIGNED Check)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"{{noInstUserEmail}}\",\"password\":\"{{noInstUserPassword}}\"}" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                "pm.environment.set('noInstUserToken', pm.response.json().token);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Login System Admin",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"{{sysAdminEmail}}\",\"password\":\"{{sysAdminPassword}}\"}" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                "pm.environment.set('sysAdminToken', pm.response.json().token);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Unauthenticated Rejects Financial Endpoint",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/financial-summary", "host": ["{{baseUrl}}"], "path": ["financial-summary"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Rejects unauthenticated with 401/403', () => pm.expect([401, 403]).to.include(pm.response.code));"
+              ], "type": "text/javascript"
+            }
+          }]
+        }
+      ]
+    },
+    {
+      "name": "02 - Usage Charge Creation & Calculation",
+      "item": [
+        {
+          "name": "Checkout Internal Booking (45 min @ 1000/hr -> 750.00)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{researcherAToken}}" }],
+            "url": { "raw": "{{baseUrl}}/bookings/{{bookingInternalId}}/check-out", "host": ["{{baseUrl}}"], "path": ["bookings", "{{bookingInternalId}}", "check-out"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Checkout succeeds 200', () => pm.response.to.have.status(200));",
+                "pm.expect(pm.response.json().status).to.eql('COMPLETED');"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Verify Internal Charge Math (Exact Minutes & Snapshot Rate)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{researcherAToken}}" }],
+            "url": { "raw": "{{baseUrl}}/usage-charges/my?size=20", "host": ["{{baseUrl}}"], "path": ["usage-charges", "my"], "query": [{ "key": "size", "value": "20" }] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const ch = pm.response.json().content.find(c => String(c.bookingId) === String(pm.environment.get('bookingInternalId')));",
+                "pm.expect(ch, 'Internal usage charge created').to.be.an('object');",
+                "pm.expect(ch.actualUsageMinutes).to.eql(45);",
+                "pm.expect(Number(ch.hourlyRate)).to.eql(1000);",
+                "pm.expect(Number(ch.amount)).to.eql(750);",
+                "pm.expect(ch.chargeType).to.eql('INTERNAL');",
+                "pm.expect(ch.chargeStatus).to.eql('PENDING');"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Checkout External Booking (45 min @ Agreement Fee 600/hr -> 450.00)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{researcherBToken}}" }],
+            "url": { "raw": "{{baseUrl}}/bookings/{{bookingExternalId}}/check-out", "host": ["{{baseUrl}}"], "path": ["bookings", "{{bookingExternalId}}", "check-out"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('External checkout succeeds 200', () => pm.response.to.have.status(200));",
+                "pm.expect(pm.response.json().status).to.eql('COMPLETED');"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Checkout Internal Missing-Dept Booking (60 min -> 1000.00 INTERNAL, dept=null)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{noDeptResearcherToken}}" }],
+            "url": { "raw": "{{baseUrl}}/bookings/{{bookingInternalNoDeptId}}/check-out", "host": ["{{baseUrl}}"], "path": ["bookings", "{{bookingInternalNoDeptId}}", "check-out"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Internal missing-dept checkout succeeds 200', () => pm.response.to.have.status(200));"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Checkout No-Institution Booking (30 min -> 500.00 UNASSIGNED)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{noInstUserToken}}" }],
+            "url": { "raw": "{{baseUrl}}/bookings/{{bookingUnassignedId}}/check-out", "host": ["{{baseUrl}}"], "path": ["bookings", "{{bookingUnassignedId}}", "check-out"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Unassigned checkout succeeds 200', () => pm.response.to.have.status(200));"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Zero-Usage CheckIn + Immediate CheckOut Produces No Charge",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{researcherAToken}}" }],
+            "url": { "raw": "{{baseUrl}}/bookings/{{bookingZeroId}}/check-in", "host": ["{{baseUrl}}"], "path": ["bookings", "{{bookingZeroId}}", "check-in"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Check-in zero booking 200', () => pm.response.to.have.status(200));"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Zero-Usage Immediate CheckOut",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{researcherAToken}}" }],
+            "url": { "raw": "{{baseUrl}}/bookings/{{bookingZeroId}}/check-out", "host": ["{{baseUrl}}"], "path": ["bookings", "{{bookingZeroId}}", "check-out"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Zero checkout 200', () => pm.response.to.have.status(200));"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Cancel Future Booking Produces No Charge",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{researcherAToken}}" }],
+            "url": { "raw": "{{baseUrl}}/bookings/{{bookingCancelledId}}/cancel?reason=AuditTest", "host": ["{{baseUrl}}"], "path": ["bookings", "{{bookingCancelledId}}", "cancel"], "query": [{ "key": "reason", "value": "AuditTest" }] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Cancel booking 200', () => pm.response.to.have.status(200));",
+                "pm.expect(pm.response.json().status).to.eql('CANCELLED');"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Verify Classification (INTERNAL missing dept, UNASSIGNED no inst, EXTERNAL eligible)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{instAAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/usage-charges/institution?equipmentId={{tempEqId}}&size=50", "host": ["{{baseUrl}}"], "path": ["usage-charges", "institution"], "query": [{ "key": "equipmentId", "value": "{{tempEqId}}" }, { "key": "size", "value": "50" }] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const rows = pm.response.json().content;",
+                "pm.expect(rows.length).to.eql(5);",
+                "const ext = rows.find(c => String(c.bookingId) === String(pm.environment.get('bookingExternalId')));",
+                "pm.expect(ext.chargeType).to.eql('EXTERNAL');",
+                "pm.expect(Number(ext.hourlyRate)).to.eql(600);",
+                "pm.expect(Number(ext.amount)).to.eql(450);",
+                "pm.expect(String(ext.userInstitutionId)).to.eql(String(pm.environment.get('instBId')));",
+                "const intNoDept = rows.find(c => String(c.bookingId) === String(pm.environment.get('bookingInternalNoDeptId')));",
+                "pm.expect(intNoDept.chargeType).to.eql('INTERNAL');",
+                "pm.expect(intNoDept.departmentId).to.be.null;",
+                "pm.expect(Number(intNoDept.amount)).to.eql(1000);",
+                "const unass = rows.find(c => String(c.bookingId) === String(pm.environment.get('bookingUnassignedId')));",
+                "pm.expect(unass.chargeType).to.eql('UNASSIGNED');",
+                "pm.expect(unass.userInstitutionId).to.be.null;",
+                "pm.expect(Number(unass.amount)).to.eql(500);",
+                "pm.expect(rows.find(c => String(c.bookingId) === String(pm.environment.get('bookingZeroId')))).to.be.undefined;",
+                "pm.expect(rows.find(c => String(c.bookingId) === String(pm.environment.get('bookingCancelledId')))).to.be.undefined;"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Update Equipment Rate & Verify Historical Rate Snapshot Unchanged",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{labManagerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"name\":\"Audit Spectrophotometer\",\"assetTag\":\"{{tempEqAssetTag}}\",\"hourlyCost\":2500.00,\"availableHoursPerDay\":24.00,\"usageMode\":\"EXCLUSIVE\",\"category\":{\"id\":{{tempCatId}}},\"department\":{\"id\":{{tempDeptId}}}}" },
+            "url": { "raw": "{{baseUrl}}/equipment/{{tempEqId}}", "host": ["{{baseUrl}}"], "path": ["equipment", "{{tempEqId}}"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Rate update 200', () => pm.response.to.have.status(200));",
+                "pm.expect(Number(pm.response.json().hourlyCost)).to.eql(2500);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Confirm Historical Charge Snapshot Still 1000/hr & 750.00",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{researcherAToken}}" }],
+            "url": { "raw": "{{baseUrl}}/usage-charges/my?equipmentId={{tempEqId}}", "host": ["{{baseUrl}}"], "path": ["usage-charges", "my"], "query": [{ "key": "equipmentId", "value": "{{tempEqId}}" }] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "const ch = pm.response.json().content[0];",
+                "pm.expect(Number(ch.hourlyRate)).to.eql(1000);",
+                "pm.expect(Number(ch.amount)).to.eql(750);"
+              ], "type": "text/javascript"
+            }
+          }]
+        }
+      ]
+    },
+    {
+      "name": "03 - Usage Charge Queries & Summaries",
+      "item": [
+        {
+          "name": "My Usage Summary (Filtered)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{researcherAToken}}" }],
+            "url": { "raw": "{{baseUrl}}/usage-charges/my/summary?fromDate={{fromDate}}&toDate={{toDate}}&chargeType=INTERNAL", "host": ["{{baseUrl}}"], "path": ["usage-charges", "my", "summary"], "query": [{ "key": "fromDate", "value": "{{fromDate}}" }, { "key": "toDate", "value": "{{toDate}}" }, { "key": "chargeType", "value": "INTERNAL" }] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const d = pm.response.json();",
+                "pm.expect(Number(d.totalAmount)).to.eql(750);",
+                "pm.expect(d.totalUsageMinutes).to.eql(45);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Institution Charges Summary",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{instAAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/usage-charges/institution/summary?equipmentId={{tempEqId}}", "host": ["{{baseUrl}}"], "path": ["usage-charges", "institution", "summary"], "query": [{ "key": "equipmentId", "value": "{{tempEqId}}" }] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const d = pm.response.json();",
+                "pm.expect(Number(d.totalAmount)).to.eql(3000);",
+                "pm.expect(Number(d.pendingAmount)).to.eql(3000);",
+                "pm.expect(Number(d.byChargeType.INTERNAL.totalAmount)).to.eql(1750);",
+                "pm.expect(Number(d.byChargeType.EXTERNAL.totalAmount)).to.eql(750);",
+                "pm.expect(Number(d.byChargeType.UNASSIGNED.totalAmount)).to.eql(500);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Non-Admin Forbidden on /usage-charges/institution",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{researcherAToken}}" }],
+            "url": { "raw": "{{baseUrl}}/usage-charges/institution", "host": ["{{baseUrl}}"], "path": ["usage-charges", "institution"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('403 Forbidden', () => pm.response.to.have.status(403));"], "type": "text/javascript" }
+          }]
+        }
+      ]
+    },
+    {
+      "name": "04 - Equipment Cost Analytics",
+      "item": [
+        {
+          "name": "Equipment Cost Breakdown Separates Usage vs Maintenance",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{instAAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/costs/equipment?equipmentId={{tempEqId}}", "host": ["{{baseUrl}}"], "path": ["costs", "equipment"], "query": [{ "key": "equipmentId", "value": "{{tempEqId}}" }] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const row = pm.response.json().content[0];",
+                "pm.expect(Number(row.totalUsageCost)).to.eql(3000);",
+                "pm.expect(Number(row.maintenanceCost)).to.eql(5000);",
+                "pm.expect(Number(row.combinedCost)).to.eql(8000);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Department Head Cannot Query Another Department Equipment Costs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{deptHeadToken}}" }],
+            "url": { "raw": "{{baseUrl}}/costs/equipment?departmentId={{otherDeptId}}", "host": ["{{baseUrl}}"], "path": ["costs", "equipment"], "query": [{ "key": "departmentId", "value": "{{otherDeptId}}" }] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('403 Forbidden', () => pm.response.to.have.status(403));"], "type": "text/javascript" }
+          }]
+        },
+        {
+          "name": "Researcher Forbidden on Equipment Costs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{researcherAToken}}" }],
+            "url": { "raw": "{{baseUrl}}/costs/equipment", "host": ["{{baseUrl}}"], "path": ["costs", "equipment"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('403 Forbidden', () => pm.response.to.have.status(403));"], "type": "text/javascript" }
+          }]
+        }
+      ]
+    },
+    {
+      "name": "05 - Department Allocation",
+      "item": [
+        {
+          "name": "Department Allocation & Separate Unallocated Group",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{instAAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/costs/department-allocation?fromDate={{fromDate}}&toDate={{toDate}}", "host": ["{{baseUrl}}"], "path": ["costs", "department-allocation"], "query": [{ "key": "fromDate", "value": "{{fromDate}}" }, { "key": "toDate", "value": "{{toDate}}" }] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const d = pm.response.json();",
+                "const deptRow = d.departments.find(x => String(x.departmentId) === String(pm.environment.get('tempDeptId')));",
+                "pm.expect(deptRow).to.be.an('object');",
+                "pm.expect(Number(deptRow.internalCost)).to.eql(750);",
+                "pm.expect(Number(deptRow.externalCost)).to.eql(450);",
+                "pm.expect(d.unallocatedCharges).to.be.an('object');",
+                "pm.expect(Number(d.unallocatedCharges.internalCost)).to.be.at.least(1000);",
+                "pm.expect(Number(d.totalUnallocatedCost)).to.be.at.least(1800);"
+              ], "type": "text/javascript"
+            }
+          }]
+        }
+      ]
+    },
+    {
+      "name": "06 - Department Budgets & Thresholds",
+      "item": [
+        {
+          "name": "Get Finance Config",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{instAAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/finance/config", "host": ["{{baseUrl}}"], "path": ["finance", "config"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const d = pm.response.json();",
+                "pm.expect(d.fiscalYearStartMonth).to.eql(1);",
+                "pm.expect(d.currency).to.eql('INR');"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "NO_BUDGET Status Before Budget Set",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{instAAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/department-budgets/{{tempDeptId}}?fiscalYear={{fiscalYear}}", "host": ["{{baseUrl}}"], "path": ["department-budgets", "{{tempDeptId}}"], "query": [{ "key": "fiscalYear", "value": "{{fiscalYear}}" }] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const d = pm.response.json();",
+                "pm.expect(d.status).to.eql('NO_BUDGET');",
+                "pm.expect(Number(d.utilizationPercentage)).to.eql(0);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Set Budget 1000.00 -> OK Status (< 80%)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{instAAdminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"totalBudget\":1000.00}" },
+            "url": { "raw": "{{baseUrl}}/department-budgets/{{tempDeptId}}?fiscalYear={{fiscalYear}}", "host": ["{{baseUrl}}"], "path": ["department-budgets", "{{tempDeptId}}"], "query": [{ "key": "fiscalYear", "value": "{{fiscalYear}}" }] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const d = pm.response.json();",
+                "pm.environment.set('tempBudgetId', d.id);",
+                "pm.expect(d.status).to.eql('OK');",
+                "pm.expect(Number(d.totalSpent)).to.eql(750);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Upsert Existing Budget Updates Same Record Without Duplicate",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{instAAdminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"totalBudget\":2000.00}" },
+            "url": { "raw": "{{baseUrl}}/department-budgets/{{tempDeptId}}?fiscalYear={{fiscalYear}}", "host": ["{{baseUrl}}"], "path": ["department-budgets", "{{tempDeptId}}"], "query": [{ "key": "fiscalYear", "value": "{{fiscalYear}}" }] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const d = pm.response.json();",
+                "pm.expect(String(d.id)).to.eql(String(pm.environment.get('tempBudgetId')));",
+                "pm.expect(Number(d.totalBudget)).to.eql(2000);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Update Budget to 937.50 (Exactly 80.00%) -> WARNING",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{instAAdminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"totalBudget\":937.50}" },
+            "url": { "raw": "{{baseUrl}}/department-budgets/{{tempBudgetId}}", "host": ["{{baseUrl}}"], "path": ["department-budgets", "{{tempBudgetId}}"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "pm.expect(pm.response.json().status).to.eql('WARNING');"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Update Budget to 750.00 (Exactly 100.00%) -> WARNING",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{instAAdminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"totalBudget\":750.00}" },
+            "url": { "raw": "{{baseUrl}}/department-budgets/{{tempBudgetId}}", "host": ["{{baseUrl}}"], "path": ["department-budgets", "{{tempBudgetId}}"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "pm.expect(pm.response.json().status).to.eql('WARNING');"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Update Budget to 500.00 (> 100%) -> EXCEEDED",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{instAAdminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"totalBudget\":500.00}" },
+            "url": { "raw": "{{baseUrl}}/department-budgets/{{tempBudgetId}}", "host": ["{{baseUrl}}"], "path": ["department-budgets", "{{tempBudgetId}}"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "pm.expect(pm.response.json().status).to.eql('EXCEEDED');"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Invalid Zero Budget Returns 400",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{instAAdminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"totalBudget\":0}" },
+            "url": { "raw": "{{baseUrl}}/department-budgets/{{tempBudgetId}}", "host": ["{{baseUrl}}"], "path": ["department-budgets", "{{tempBudgetId}}"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('400 Bad Request', () => pm.response.to.have.status(400));"], "type": "text/javascript" }
+          }]
+        },
+        {
+          "name": "Dept Head Cannot Mutate Budget (403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{deptHeadToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"totalBudget\":9999}" },
+            "url": { "raw": "{{baseUrl}}/department-budgets/{{tempBudgetId}}", "host": ["{{baseUrl}}"], "path": ["department-budgets", "{{tempBudgetId}}"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('403 Forbidden', () => pm.response.to.have.status(403));"], "type": "text/javascript" }
+          }]
+        }
+      ]
+    },
+    {
+      "name": "07 - Invoice Generation & Preview",
+      "item": [
+        {
+          "name": "Preview Internal Invoice Charges",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{instAAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/invoices/preview?invoiceType=INTERNAL&departmentId={{tempDeptId}}&periodStart={{fromDate}}&periodEnd={{toDate}}&taxRate=18", "host": ["{{baseUrl}}"], "path": ["invoices", "preview"], "query": [{ "key": "invoiceType", "value": "INTERNAL" }, { "key": "departmentId", "value": "{{tempDeptId}}" }, { "key": "periodStart", "value": "{{fromDate}}" }, { "key": "periodEnd", "value": "{{toDate}}" }, { "key": "taxRate", "value": "18" }] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const d = pm.response.json();",
+                "pm.expect(d.eligibleChargeCount).to.eql(1);",
+                "pm.expect(Number(d.subtotal)).to.eql(750);",
+                "pm.expect(Number(d.estimatedTax)).to.eql(135);",
+                "pm.expect(Number(d.estimatedTotal)).to.eql(885);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Generate Internal Draft Invoice (Tax 18%)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{instAAdminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"invoiceType\":\"INTERNAL\",\"departmentId\":{{tempDeptId}},\"periodStart\":\"{{fromDate}}\",\"periodEnd\":\"{{toDate}}\",\"taxRate\":18}" },
+            "url": { "raw": "{{baseUrl}}/invoices/generate", "host": ["{{baseUrl}}"], "path": ["invoices", "generate"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const d = pm.response.json();",
+                "pm.environment.set('intInvoiceId', d.id);",
+                "pm.expect(d.invoiceNumber).to.match(/^INV-\\d{4}-\\d{6}$/);",
+                "pm.expect(d.invoiceStatus).to.eql('DRAFT');",
+                "pm.expect(Number(d.subtotal)).to.eql(750);",
+                "pm.expect(Number(d.tax)).to.eql(135);",
+                "pm.expect(Number(d.total)).to.eql(885);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Prevent Double-Billing Same Period/Department",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{instAAdminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"invoiceType\":\"INTERNAL\",\"departmentId\":{{tempDeptId}},\"periodStart\":\"{{fromDate}}\",\"periodEnd\":\"{{toDate}}\"}" },
+            "url": { "raw": "{{baseUrl}}/invoices/generate", "host": ["{{baseUrl}}"], "path": ["invoices", "generate"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('400 Bad Request', () => pm.response.to.have.status(400));"], "type": "text/javascript" }
+          }]
+        },
+        {
+          "name": "Generate External Draft Invoice (Past Due Date to Test Overdue)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{instAAdminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"invoiceType\":\"EXTERNAL\",\"receiverInstitutionId\":{{instBId}},\"periodStart\":\"{{fromDate}}\",\"periodEnd\":\"{{toDate}}\",\"dueDate\":\"{{pastDueDate}}\",\"taxRate\":10}" },
+            "url": { "raw": "{{baseUrl}}/invoices/generate", "host": ["{{baseUrl}}"], "path": ["invoices", "generate"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const d = pm.response.json();",
+                "pm.environment.set('extInvoiceId', d.id);",
+                "pm.expect(d.invoiceStatus).to.eql('DRAFT');",
+                "pm.expect(d.overdue).to.eql(false);",
+                "pm.expect(d.chargeCount).to.eql(2);",
+                "pm.expect(Number(d.subtotal)).to.eql(750);",
+                "pm.expect(Number(d.tax)).to.eql(75);",
+                "pm.expect(Number(d.total)).to.eql(825);"
+              ], "type": "text/javascript"
+            }
+          }]
+        }
+      ]
+    },
+    {
+      "name": "08 - Invoice Lifecycle",
+      "item": [
+        {
+          "name": "Receiver Cannot View Issuer Draft Before Issuing (403)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{instBAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/invoices/{{extInvoiceId}}", "host": ["{{baseUrl}}"], "path": ["invoices", "{{extInvoiceId}}"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('403 Forbidden', () => pm.response.to.have.status(403));"], "type": "text/javascript" }
+          }]
+        },
+        {
+          "name": "Issue Internal Invoice (DRAFT -> ISSUED & Charges -> INVOICED)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{instAAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/invoices/{{intInvoiceId}}/issue", "host": ["{{baseUrl}}"], "path": ["invoices", "{{intInvoiceId}}", "issue"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const d = pm.response.json();",
+                "pm.expect(d.invoiceStatus).to.eql('ISSUED');",
+                "pm.expect(d.charges[0].chargeStatus).to.eql('INVOICED');"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Cancel Issued Invoice -> Releases Charges Back to PENDING",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{instAAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/invoices/{{intInvoiceId}}/cancel", "host": ["{{baseUrl}}"], "path": ["invoices", "{{intInvoiceId}}", "cancel"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const d = pm.response.json();",
+                "pm.expect(d.invoiceStatus).to.eql('CANCELLED');",
+                "pm.expect(d.cancelledAt).to.not.be.null;"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Re-Generate Released Internal Charge Succeeds",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{instAAdminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"invoiceType\":\"INTERNAL\",\"departmentId\":{{tempDeptId}},\"periodStart\":\"{{fromDate}}\",\"periodEnd\":\"{{toDate}}\",\"taxRate\":0}" },
+            "url": { "raw": "{{baseUrl}}/invoices/generate", "host": ["{{baseUrl}}"], "path": ["invoices", "generate"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "pm.environment.set('reIntInvoiceId', pm.response.json().id);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Issue Re-Generated Internal Invoice",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{instAAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/invoices/{{reIntInvoiceId}}/issue", "host": ["{{baseUrl}}"], "path": ["invoices", "{{reIntInvoiceId}}", "issue"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));"], "type": "text/javascript" }
+          }]
+        },
+        {
+          "name": "Mark Re-Generated Internal Invoice PAID",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{instAAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/invoices/{{reIntInvoiceId}}/pay", "host": ["{{baseUrl}}"], "path": ["invoices", "{{reIntInvoiceId}}", "pay"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const d = pm.response.json();",
+                "pm.expect(d.invoiceStatus).to.eql('PAID');",
+                "pm.expect(d.charges[0].chargeStatus).to.eql('PAID');"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Cancel PAID Invoice Blocked (409 Conflict)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{instAAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/invoices/{{reIntInvoiceId}}/cancel", "host": ["{{baseUrl}}"], "path": ["invoices", "{{reIntInvoiceId}}", "cancel"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('409 Conflict', () => pm.response.to.have.status(409));"], "type": "text/javascript" }
+          }]
+        },
+        {
+          "name": "Issue External Invoice with Past Due Date -> Dynamic overdue=true",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{instAAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/invoices/{{extInvoiceId}}/issue", "host": ["{{baseUrl}}"], "path": ["invoices", "{{extInvoiceId}}", "issue"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const d = pm.response.json();",
+                "pm.expect(d.invoiceStatus).to.eql('ISSUED');",
+                "pm.expect(d.overdue).to.eql(true);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Receiver Inst B Admin Can View Issued External Invoice",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{instBAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/invoices/received", "host": ["{{baseUrl}}"], "path": ["invoices", "received"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const found = pm.response.json().content.find(i => String(i.id) === String(pm.environment.get('extInvoiceId')));",
+                "pm.expect(found).to.be.an('object');",
+                "pm.expect(found.overdue).to.eql(true);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Receiver Inst B Admin Cannot Pay or Cancel Issuer Invoice (403)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{instBAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/invoices/{{extInvoiceId}}/pay", "host": ["{{baseUrl}}"], "path": ["invoices", "{{extInvoiceId}}", "pay"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('403 Forbidden', () => pm.response.to.have.status(403));"], "type": "text/javascript" }
+          }]
+        }
+      ]
+    },
+    {
+      "name": "09 - Financial Summary",
+      "item": [
+        {
+          "name": "Institution A Financial Summary",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{instAAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/financial-summary?fromDate={{fromDate}}&toDate={{toDate}}", "host": ["{{baseUrl}}"], "path": ["financial-summary"], "query": [{ "key": "fromDate", "value": "{{fromDate}}" }, { "key": "toDate", "value": "{{toDate}}" }] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const d = pm.response.json();",
+                "pm.expect(Number(d.issuedPaidTotal)).to.be.at.least(750);",
+                "pm.expect(Number(d.issuedOverdueTotal)).to.be.at.least(825);",
+                "pm.expect(Number(d.unassignedChargesAmount)).to.be.at.least(1500);",
+                "pm.expect(Number(d.totalUsageCost)).to.be.at.least(3000);",
+                "pm.expect(Number(d.totalMaintenanceCost)).to.be.at.least(5000);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Institution B Financial Summary Shows Received Payable",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{instBAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/financial-summary?fromDate={{fromDate}}&toDate={{toDate}}", "host": ["{{baseUrl}}"], "path": ["financial-summary"], "query": [{ "key": "fromDate", "value": "{{fromDate}}" }, { "key": "toDate", "value": "{{toDate}}" }] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                "const d = pm.response.json();",
+                "pm.expect(Number(d.receivedPendingTotal)).to.be.at.least(825);",
+                "pm.expect(Number(d.receivedOverdueTotal)).to.be.at.least(825);"
+              ], "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Unauthorized Role Rejected on Financial Summary (403)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{deptHeadToken}}" }],
+            "url": { "raw": "{{baseUrl}}/financial-summary", "host": ["{{baseUrl}}"], "path": ["financial-summary"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('403 Forbidden', () => pm.response.to.have.status(403));"], "type": "text/javascript" }
+          }]
+        }
+      ]
+    },
+    {
+      "name": "10 - Security & Phase 1-2 Regression",
+      "item": [
+        {
+          "name": "System Admin Blocked From Maintenance & Calibration & Invoices",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{sysAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/calibration/overview", "host": ["{{baseUrl}}"], "path": ["calibration", "overview"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('403 Forbidden', () => pm.response.to.have.status(403));"], "type": "text/javascript" }
+          }]
+        },
+        {
+          "name": "System Admin Blocked From Financial Summary",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{sysAdminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/financial-summary", "host": ["{{baseUrl}}"], "path": ["financial-summary"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('403 Forbidden', () => pm.response.to.have.status(403));"], "type": "text/javascript" }
+          }]
+        },
+        {
+          "name": "Phase 1 Regression: Work Orders",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{labManagerToken}}" }],
+            "url": { "raw": "{{baseUrl}}/maintenance/work-orders", "host": ["{{baseUrl}}"], "path": ["maintenance", "work-orders"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));"], "type": "text/javascript" }
+          }]
+        },
+        {
+          "name": "Phase 2 Regression: Calibration Overview",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{labManagerToken}}" }],
+            "url": { "raw": "{{baseUrl}}/calibration/overview", "host": ["{{baseUrl}}"], "path": ["calibration", "overview"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));"], "type": "text/javascript" }
+          }]
+        },
+        {
+          "name": "Phase 2 Regression: Technician Tasks",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{techToken}}" }],
+            "url": { "raw": "{{baseUrl}}/technician/tasks", "host": ["{{baseUrl}}"], "path": ["technician", "tasks"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));"], "type": "text/javascript" }
+          }]
+        }
+      ]
+    }
+  ]
+}

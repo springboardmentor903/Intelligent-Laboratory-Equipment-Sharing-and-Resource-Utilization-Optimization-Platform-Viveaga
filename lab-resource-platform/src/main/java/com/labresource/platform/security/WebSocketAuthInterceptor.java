@@ -103,6 +103,10 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
                 );
             }
 
+            if ("/user/queue/notification-count".equals(destination)) {
+                return message;
+            }
+
             boolean allowedDestination =
                     "/topic/equipment-status".equals(destination);
 

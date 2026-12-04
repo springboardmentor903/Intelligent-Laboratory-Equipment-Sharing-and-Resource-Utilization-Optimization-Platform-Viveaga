@@ -11,85 +11,105 @@ import {
     ChartNoAxesCombined,
     FileChartColumn,
     ChevronRight,
+    ShieldCheck,
+    Users,
 } from "lucide-react";
 
 import DashboardLayout from "./DashboardLayout";
+import useEquipmentStats from "./useEquipmentStats";
 import "./ManagerDashboard.css";
-
-const statistics = [
-    {
-        title: "Total Equipment",
-        value: "—",
-        icon: Microscope,
-        color: "blue",
-    },
-    {
-        title: "Available",
-        value: "—",
-        icon: CircleCheck,
-        color: "green",
-    },
-    {
-        title: "Currently Booked",
-        value: "—",
-        icon: CalendarCheck,
-        color: "purple",
-    },
-    {
-        title: "Under Maintenance",
-        value: "—",
-        icon: Wrench,
-        color: "orange",
-    },
-];
-
-const sections = [
-    {
-        title: "Equipment Inventory",
-        description: "View and manage laboratory equipment records.",
-        icon: Package,
-        path: "/equipment",
-    },
-    {
-        title: "Bookings",
-        description: "View reservations and manage permitted booking tasks.",
-        icon: CalendarDays,
-        path: "/bookings",
-    },
-    {
-        title: "Maintenance",
-        description: "View equipment service schedules and reported issues.",
-        icon: Wrench,
-        path: "/equipment",
-    },
-    {
-        title: "Utilization Analytics",
-        description: "Analyze equipment usage, peak hours, idle time and resource utilization.",
-        icon: ChartNoAxesCombined,
-        path: "/utilization-analytics",
-    },
-    {
-        title: "Reports",
-        description: "View laboratory reports and resource management information.",
-        icon: FileChartColumn,
-        path: "/reports",
-    },
-    {
-        title: "Live Equipment Monitoring",
-        description: "Monitor real-time equipment status and active laboratory usage.",
-        icon: Microscope,
-        path: "/live-equipment",
-    },
-];
 
 export default function ManagerDashboard() {
     const navigate = useNavigate();
+    const stats = useEquipmentStats();
+
+    const statistics = [
+        {
+            title: "Total Equipment",
+            value: stats.total,
+            icon: Microscope,
+            color: "blue",
+        },
+        {
+            title: "Available",
+            value: stats.available,
+            icon: CircleCheck,
+            color: "green",
+        },
+        {
+            title: "Currently Booked",
+            value: stats.booked,
+            icon: CalendarCheck,
+            color: "purple",
+        },
+        {
+            title: "Under Maintenance",
+            value: stats.maintenance,
+            icon: Wrench,
+            color: "orange",
+        },
+    ];
+
+    const sections = [
+        {
+            title: "Equipment Inventory",
+            description: "View and manage laboratory equipment records.",
+            icon: Package,
+            path: "/equipment",
+        },
+        {
+            title: "Bookings",
+            description: "View reservations and manage permitted booking tasks.",
+            icon: CalendarDays,
+            path: "/bookings",
+        },
+        {
+            title: "Maintenance",
+            description: "Manage work orders, preventive schedules, and downtime analytics.",
+            icon: Wrench,
+            path: "/work-orders",
+        },
+        {
+            title: "Calibration",
+            description: "Track calibration status, certificates, and renewal reminders.",
+            icon: ShieldCheck,
+            path: "/calibration",
+        },
+        {
+            title: "Technicians",
+            description: "Inspect technician workloads and assign pending maintenance tasks.",
+            icon: Users,
+            path: "/technicians",
+        },
+        {
+            title: "Utilization Analytics",
+            description:
+                "Analyze equipment usage, peak hours, idle time and resource utilization.",
+            icon: ChartNoAxesCombined,
+            path: "/utilization-analytics",
+        },
+        {
+            title: "Reports",
+            description:
+                "View laboratory reports and resource management information.",
+            icon: FileChartColumn,
+            path: "/reports",
+        },
+        {
+            title: "Live Equipment Monitoring",
+            description:
+                "Monitor real-time equipment status and active laboratory usage.",
+            icon: Microscope,
+            path: "/live-equipment",
+        },
+    ];
 
     return (
         <div className="manager-dashboard">
             <DashboardLayout title="Lab Manager Dashboard">
                 <main className="manager-page">
 
+                    {/* Welcome Section */}
                     <section className="manager-welcome">
                         <div className="manager-welcome-content">
                             <span className="manager-eyebrow">
@@ -110,6 +130,7 @@ export default function ManagerDashboard() {
                         </div>
                     </section>
 
+                    {/* Equipment Statistics */}
                     <section className="manager-statistics">
                         <div className="manager-section-heading">
                             <div>
@@ -148,6 +169,7 @@ export default function ManagerDashboard() {
                         </div>
                     </section>
 
+                    {/* Main Sections */}
                     <section className="manager-main-sections">
                         <div className="manager-section-heading">
                             <div>
@@ -193,6 +215,7 @@ export default function ManagerDashboard() {
                         </div>
                     </section>
 
+                    {/* Footer */}
                     <footer className="manager-footer">
                         <FileChartColumn size={16} />
                         <span>

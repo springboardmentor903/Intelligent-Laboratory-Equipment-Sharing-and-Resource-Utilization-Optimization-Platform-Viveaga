@@ -1,0 +1,50 @@
+{
+  "name": "labresource-test-broker",
+  "modelVersion": "9.0",
+  "authenticationproviders": [
+    {
+      "name": "plainAuth",
+      "type": "Plain",
+      "secureOnlyMechanisms": [],
+      "users": [
+        {
+          "name": "guest",
+          "type": "managed",
+          "password": "guest"
+        }
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "name": "AMQP",
+      "port": "${qpid.amqp_port}",
+      "protocols": ["AMQP_0_9_1", "AMQP_0_9", "AMQP_0_8"],
+      "authenticationProvider": "plainAuth",
+      "virtualhostaliases": [
+        {
+          "name": "defaultAlias",
+          "type": "defaultAlias"
+        },
+        {
+          "name": "nameAlias",
+          "type": "nameAlias"
+        },
+        {
+          "name": "patternAlias",
+          "type": "patternMatchingAlias",
+          "pattern": ".*",
+          "virtualHostNode": "default"
+        }
+      ]
+    }
+  ],
+  "virtualhostnodes": [
+    {
+      "name": "default",
+      "type": "Memory",
+      "defaultVirtualHostNode": "true",
+      "virtualHostInitialConfiguration": "{\"type\": \"Memory\", \"name\": \"default\"}"
+    }
+  ]
+}

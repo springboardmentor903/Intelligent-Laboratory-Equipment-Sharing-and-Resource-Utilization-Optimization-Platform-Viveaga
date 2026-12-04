@@ -57,4 +57,26 @@ public class JwtService {
         return claims.getSubject().equals(email)
                 && claims.getExpiration().after(new Date());
     }
+
+    public String generateSignedFileToken(Long fileId, Long userId, long ttlSeconds) {
+        long nowMillis = System.currentTimeMillis();
+        return Jwts.builder()
+                .subject(String.valueOf(fileId))
+                .claim("purpose", "FILE_DOWNLOAD")
+                .claim("fileId", fileId)
+                .claim("userId", userId)
+                .issuedAt(new Date(nowMillis))
+                .expiration(new Date(nowMillis + ttlSeconds * 1000L))
+                .signWith(secretKey)
+                .compact();
+    }
+
+    public Claims parseSignedFileToken(String token) {
+        Claims claims = extractClaims(token);
+        String purpose = claims.get("purpose", String.class);
+        if (!"FILE_DOWNLOAD".equals(purpose)) {
+            throw new IllegalArgumentException("Invalid file download token");
+        }
+        return claims;
+    }
 }

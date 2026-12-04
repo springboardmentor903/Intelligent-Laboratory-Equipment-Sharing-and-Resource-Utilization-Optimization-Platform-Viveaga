@@ -1,6 +1,6 @@
 
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
     FlaskConical,
     CalendarCheck,
@@ -17,6 +17,8 @@ import {
     Tag,
     Plus,
     Share2,
+    Wrench,
+    Eye,
 } from "lucide-react";
 
 import api from "../api";
@@ -583,6 +585,9 @@ function EquipmentCard({
                            allowWaitlist,
                            canPublishSharing,
                            onPublishSharing,
+                           canReportProblem,
+                           onViewDetails,
+                           onReportProblem,
                        }) {
     const [showForm, setShowForm] = useState(false);
     const [startTime, setStartTime] = useState("");
@@ -873,26 +878,66 @@ function EquipmentCard({
             {/* BOOKING BUTTON AND FORM */}
 
             {!showForm ? (
-                <button
-                    type="button"
-                    onClick={() => {
-                        setError("");
-                        setMessage("");
-                        setCanJoinWaitlist(false);
-                        setShowForm(true);
-                    }}
-                    style={{
-                        ...primaryButtonStyle,
-                        width: "100%",
-                        marginTop: 20,
-                    }}
-                >
-                    <CalendarPlus size={17} />
+                <>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setError("");
+                            setMessage("");
+                            setCanJoinWaitlist(false);
+                            setShowForm(true);
+                        }}
+                        style={{
+                            ...primaryButtonStyle,
+                            width: "100%",
+                            marginTop: 20,
+                        }}
+                    >
+                        <CalendarPlus size={17} />
 
-                    {unavailable
-                        ? "Check Slot / Join Waitlist"
-                        : "Book Equipment"}
-                </button>
+                        {unavailable
+                            ? "Check Slot / Join Waitlist"
+                            : "Book Equipment"}
+                    </button>
+
+                    <div
+                        style={{
+                            display: "flex",
+                            gap: 10,
+                            marginTop: 10,
+                            flexWrap: "wrap",
+                        }}
+                    >
+                        <button
+                            type="button"
+                            onClick={() => onViewDetails(equipment.id)}
+                            style={{
+                                ...secondaryButtonStyle,
+                                flex: 1,
+                            }}
+                        >
+                            <Eye size={16} />
+                            View Details
+                        </button>
+
+                        {canReportProblem && (
+                            <button
+                                type="button"
+                                onClick={() => onReportProblem(equipment.id)}
+                                style={{
+                                    ...secondaryButtonStyle,
+                                    flex: 1,
+                                    color: "#b45309",
+                                    borderColor: "#fde68a",
+                                    background: "#fffbeb",
+                                }}
+                            >
+                                <Wrench size={16} />
+                                Report Problem
+                            </button>
+                        )}
+                    </div>
+                </>
             ) : (
                 <form onSubmit={submitBooking} style={formStyle}>
                     <h4 style={{ margin: 0, color: "#172554" }}>
@@ -1444,11 +1489,20 @@ function BookingCard({
                          onCheckOut,
                          busy,
                          showSeriesActions,
+                         highlighted,
                      }) {
     const isRecurring = Boolean(booking.recurringSeriesId);
 
     return (
-        <article style={modernCardStyle}>
+        <article
+            id={`booking-card-${booking.id}`}
+            style={{
+                ...modernCardStyle,
+                ...(highlighted
+                    ? { borderColor: "#2563eb", boxShadow: "0 0 0 2px rgba(37, 99, 235, 0.25)" }
+                    : {}),
+            }}
+        >
             <div style={spaceBetweenStyle}>
                 <div style={{ minWidth: 0 }}>
                     <h3 style={bookingTitleStyle}>
@@ -1520,6 +1574,24 @@ function BookingCard({
                     <strong>{booking.purpose || "—"}</strong>
                 </div>
             </div>
+
+            {booking.status === "CANCELLED" && booking.cancellationReason && (
+                <div
+                    style={{
+                        marginTop: 14,
+                        padding: "12px 14px",
+                        borderRadius: 12,
+                        border: "1px solid #fecaca",
+                        background: "#fef2f2",
+                        color: "#991b1b",
+                        fontSize: 13,
+                        lineHeight: 1.5,
+                    }}
+                >
+                    <strong>Cancellation Reason:</strong>{" "}
+                    {booking.cancellationReason}
+                </div>
+            )}
 
             {/* MANAGER APPROVAL ACTIONS */}
 
@@ -1679,6 +1751,8 @@ function EmptyState({ icon: Icon, title, description }) {
 
 export default function ResourcePage({ page }) {
     const navigate = useNavigate();
+    const location = useLocation();
+    const bookingIdParam = Number(new URLSearchParams(location.search).get("bookingId")) || null;
     const details = pageDetails[page];
 
     const role = sessionStorage.getItem("userRole");
@@ -1694,6 +1768,12 @@ export default function ResourcePage({ page }) {
     const allowWaitlist = [
         "RESEARCHER_STUDENT",
         "DEPARTMENT_HEAD",
+    ].includes(role);
+
+    const canReportProblem = [
+        "RESEARCHER_STUDENT",
+        "DEPARTMENT_HEAD",
+        "LAB_TECHNICIAN",
     ].includes(role);
 
     const [equipment, setEquipment] = useState([]);
@@ -1900,6 +1980,15 @@ export default function ResourcePage({ page }) {
         loadMySharings,
         loadAvailableSharings,
     ]);
+
+    useEffect(() => {
+        if (page === "bookings" && bookingIdParam && !loading && bookings.length > 0) {
+            const el = document.getElementById(`booking-card-${bookingIdParam}`);
+            if (el) {
+                el.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+        }
+    }, [page, bookingIdParam, loading, bookings]);
 
     // ==========================================
     // NORMAL BOOKING
@@ -2550,6 +2639,9 @@ export default function ResourcePage({ page }) {
                                         allowWaitlist={allowWaitlist}
                                         canPublishSharing={canPublishSharing}
                                         onPublishSharing={publishEquipmentSharing}
+                                        canReportProblem={canReportProblem}
+                                        onViewDetails={(id) => navigate(`/equipment/${id}`)}
+                                        onReportProblem={(id) => navigate(`/equipment/${id}?report=true`)}
                                     />
                                 ))}
                             </section>
@@ -2638,6 +2730,7 @@ export default function ResourcePage({ page }) {
                                                 key={booking.id}
                                                 booking={booking}
                                                 isManager={isManager}
+                                                highlighted={bookingIdParam === booking.id}
                                                 busy={
                                                     busyBookingId === booking.id ||
                                                     busyBookingId ===

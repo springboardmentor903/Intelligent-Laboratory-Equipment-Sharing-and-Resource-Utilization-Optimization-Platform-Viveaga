@@ -4,7 +4,6 @@ import DashboardLayout from "./DashboardLayout";
 import api from "../api";
 import {
     connectWebSocket,
-    disconnectWebSocket,
 } from "../websocket";
 import "./LiveEquipment.css";
 
@@ -46,7 +45,7 @@ export default function LiveEquipment() {
     }, [status, page]);
 
     useEffect(() => {
-        connectWebSocket((updatedEquipment) => {
+        const unsubscribe = connectWebSocket((updatedEquipment) => {
             const filteredEquipment = status
                 ? updatedEquipment.filter(
                     (item) => item.currentStatus === status
@@ -61,7 +60,9 @@ export default function LiveEquipment() {
         });
 
         return () => {
-            disconnectWebSocket();
+            if (typeof unsubscribe === "function") {
+                unsubscribe();
+            }
         };
     }, [page, status]);
 

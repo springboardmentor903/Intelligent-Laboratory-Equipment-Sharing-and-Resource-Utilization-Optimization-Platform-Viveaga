@@ -21,15 +21,18 @@ public class SharingAccessRequestService {
     private final SharingAccessRequestRepository requestRepository;
     private final EquipmentSharingRepository sharingRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     public SharingAccessRequestService(
             SharingAccessRequestRepository requestRepository,
             EquipmentSharingRepository sharingRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            NotificationService notificationService
     ) {
         this.requestRepository = requestRepository;
         this.sharingRepository = sharingRepository;
         this.userRepository = userRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -111,6 +114,21 @@ public class SharingAccessRequestService {
 
         SharingAccessRequest saved =
                 requestRepository.save(accessRequest);
+
+        List<User> ownerReviewers = notificationService.findInstitutionUsersByRoles(
+                ownerInstitutionId,
+                List.of(Role.INSTITUTION_ADMINISTRATOR, Role.DEPARTMENT_HEAD, Role.LAB_MANAGER)
+        );
+        notificationService.notifyUsers(
+                ownerReviewers,
+                NotificationType.SHARING_REQUEST_SUBMITTED,
+                "Sharing access request submitted: " + sharing.getEquipment().getName(),
+                String.format("%s requested sharing access to %s.",
+                        user.getInstitution().getName(),
+                        sharing.getEquipment().getName()),
+                "SHARING_REQUEST",
+                saved.getId()
+        );
 
         return mapToResponse(saved);
     }
@@ -194,6 +212,31 @@ public class SharingAccessRequestService {
 
         SharingAccessRequest saved =
                 requestRepository.save(request);
+
+        String equipmentName = saved.getEquipmentSharing().getEquipment().getName();
+        List<User> recipients = new java.util.ArrayList<>(
+                notificationService.findInstitutionUsersByRoles(
+                        saved.getRequestingInstitution().getId(),
+                        List.of(Role.INSTITUTION_ADMINISTRATOR))
+        );
+        if (saved.getRequestedBy() != null) {
+            recipients.add(saved.getRequestedBy());
+        }
+        NotificationType notifType = newStatus == SharingAccessRequestStatus.APPROVED
+                ? NotificationType.SHARING_REQUEST_APPROVED
+                : NotificationType.SHARING_REQUEST_REJECTED;
+        String actionWord = newStatus == SharingAccessRequestStatus.APPROVED ? "approved" : "rejected";
+        notificationService.notifyUsers(
+                recipients,
+                notifType,
+                "Sharing request " + actionWord + ": " + equipmentName,
+                String.format("Your institution's sharing access request for %s was %s by %s.",
+                        equipmentName,
+                        actionWord,
+                        reviewer.getFullName()),
+                "SHARING_REQUEST",
+                saved.getId()
+        );
 
         return mapToResponse(saved);
     }

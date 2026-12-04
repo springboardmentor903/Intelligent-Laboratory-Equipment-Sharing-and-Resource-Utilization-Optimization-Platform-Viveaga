@@ -192,6 +192,20 @@ public class UtilizationService {
             LocalDate endDate) {
 
         validateDates(startDate, endDate);
+        return calculateEquipmentUtilizationForEquipment(getAccessibleEquipment(), startDate, endDate);
+    }
+
+    @Transactional(readOnly = true)
+    public List<EquipmentUtilizationDTO> calculateEquipmentUtilizationForEquipment(
+            List<Equipment> equipmentList,
+            LocalDate startDate,
+            LocalDate endDate) {
+
+        validateDates(startDate, endDate);
+
+        if (equipmentList == null || equipmentList.isEmpty()) {
+            return List.of();
+        }
 
         LocalDateTime startDateTime = startDate.atStartOfDay();
         LocalDateTime endDateTime = endDate.plusDays(1).atStartOfDay();
@@ -201,12 +215,6 @@ public class UtilizationService {
 
         LocalDateTime utcEndDateTime =
                 convertPlatformToUtc(endDateTime);
-
-        List<Equipment> equipmentList = getAccessibleEquipment();
-
-        if (equipmentList.isEmpty()) {
-            return List.of();
-        }
 
         List<UsageLog> usageLogs = filterUsageLogs(
                 usageLogRepository.findOverlappingUsageLogs(
@@ -232,6 +240,20 @@ public class UtilizationService {
                 BookingStatus.IN_USE,
                 BookingStatus.COMPLETED
         );
+
+        List<Long> equipmentIds = equipmentList.stream()
+                .map(Equipment::getId)
+                .toList();
+
+        Map<Long, List<Booking>> bookingsByEquipment = bookingRepository
+                .findOverlappingBookingsForEquipment(
+                        equipmentIds,
+                        utcStartDateTime,
+                        utcEndDateTime,
+                        bookedStatuses
+                )
+                .stream()
+                .collect(Collectors.groupingBy(b -> b.getEquipment().getId()));
 
         for (Equipment equipment : equipmentList) {
 
@@ -261,12 +283,7 @@ public class UtilizationService {
 
             // 3. Booked minutes
             List<Booking> bookings =
-                    bookingRepository.findOverlappingBookings(
-                            equipmentId,
-                            utcStartDateTime,
-                            utcEndDateTime,
-                            bookedStatuses
-                    );
+                    bookingsByEquipment.getOrDefault(equipmentId, List.of());
 
             BigDecimal bookedMinutes = BigDecimal.ZERO;
 
@@ -342,6 +359,20 @@ public class UtilizationService {
             LocalDate endDate) {
 
         validateDates(startDate, endDate);
+        return calculateDepartmentUtilizationForEquipment(getAccessibleEquipment(), startDate, endDate);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DepartmentUtilizationDTO> calculateDepartmentUtilizationForEquipment(
+            List<Equipment> equipmentList,
+            LocalDate startDate,
+            LocalDate endDate) {
+
+        validateDates(startDate, endDate);
+
+        if (equipmentList == null || equipmentList.isEmpty()) {
+            return List.of();
+        }
 
         LocalDateTime startDateTime = startDate.atStartOfDay();
         LocalDateTime endDateTime = endDate.plusDays(1).atStartOfDay();
@@ -351,12 +382,6 @@ public class UtilizationService {
 
         LocalDateTime utcEndDateTime =
                 convertPlatformToUtc(endDateTime);
-
-        List<Equipment> equipmentList = getAccessibleEquipment();
-
-        if (equipmentList.isEmpty()) {
-            return List.of();
-        }
 
         List<UsageLog> usageLogs = filterUsageLogs(
                 usageLogRepository.findOverlappingUsageLogs(
@@ -859,6 +884,23 @@ public class UtilizationService {
 
     @Transactional(readOnly = true)
     public List<IdleTimeDTO> calculateIdleTime() {
+        List<Equipment> equipmentList = getAccessibleEquipment()
+                .stream()
+                .filter(equipment ->
+                        equipment.getStatus() == EquipmentStatus.AVAILABLE
+                                || equipment.getStatus() == EquipmentStatus.BOOKED
+                )
+                .toList();
+
+        return calculateIdleTimeForEquipment(equipmentList);
+    }
+
+    @Transactional(readOnly = true)
+    public List<IdleTimeDTO> calculateIdleTimeForEquipment(List<Equipment> rawEquipmentList) {
+
+        if (rawEquipmentList == null || rawEquipmentList.isEmpty()) {
+            return List.of();
+        }
 
         // Last 7 days, including today
         LocalDate today = LocalDate.now(platformTimeZone);
@@ -871,8 +913,7 @@ public class UtilizationService {
         LocalDateTime utcStart = convertPlatformToUtc(localStart);
         LocalDateTime utcEnd = convertPlatformToUtc(localEnd);
 
-        // Apply role-based access
-        List<Equipment> equipmentList = getAccessibleEquipment()
+        List<Equipment> equipmentList = rawEquipmentList
                 .stream()
                 .filter(equipment ->
                         equipment.getStatus() == EquipmentStatus.AVAILABLE
@@ -1741,6 +1782,20 @@ public class UtilizationService {
             LocalDate endDate) {
 
         validateDates(startDate, endDate);
+        return calculateEquipmentHeatmapForEquipment(getAccessibleEquipment(), startDate, endDate);
+    }
+
+    @Transactional(readOnly = true)
+    public List<EquipmentHeatmapDTO> calculateEquipmentHeatmapForEquipment(
+            List<Equipment> equipmentList,
+            LocalDate startDate,
+            LocalDate endDate) {
+
+        validateDates(startDate, endDate);
+
+        if (equipmentList == null || equipmentList.isEmpty()) {
+            return List.of();
+        }
 
         LocalDateTime startDateTime = startDate.atStartOfDay();
         LocalDateTime endDateTime = endDate.plusDays(1).atStartOfDay();
@@ -1750,12 +1805,6 @@ public class UtilizationService {
 
         LocalDateTime utcEndDateTime =
                 convertPlatformToUtc(endDateTime);
-
-        List<Equipment> equipmentList = getAccessibleEquipment();
-
-        if (equipmentList.isEmpty()) {
-            return List.of();
-        }
 
         List<UsageLog> usageLogs = filterUsageLogs(
                 usageLogRepository.findOverlappingUsageLogs(

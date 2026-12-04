@@ -50,15 +50,17 @@ public class EquipmentOperatingHoursService {
         return hours;
     }
 
-    // Create default Monday-Friday schedule
+    // Create default schedule: Monday-Sunday, 9 AM to 9 PM
     private List<EquipmentOperatingHours> createDefaultSchedule() {
 
         return List.of(
-                createDefaultDay(1),
-                createDefaultDay(2),
-                createDefaultDay(3),
-                createDefaultDay(4),
-                createDefaultDay(5)
+                createDefaultDay(1), // Monday
+                createDefaultDay(2), // Tuesday
+                createDefaultDay(3), // Wednesday
+                createDefaultDay(4), // Thursday
+                createDefaultDay(5), // Friday
+                createDefaultDay(6), // Saturday
+                createDefaultDay(7)  // Sunday
         );
     }
 
@@ -68,7 +70,7 @@ public class EquipmentOperatingHoursService {
 
         hours.setDayOfWeek(day);
         hours.setOpenTime(LocalTime.of(9, 0));
-        hours.setCloseTime(LocalTime.of(17, 0));
+        hours.setCloseTime(LocalTime.of(21, 0));
 
         return hours;
     }

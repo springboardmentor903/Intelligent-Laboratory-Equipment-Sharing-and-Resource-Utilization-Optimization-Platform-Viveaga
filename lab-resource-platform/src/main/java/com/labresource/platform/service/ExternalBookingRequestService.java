@@ -24,19 +24,22 @@ public class ExternalBookingRequestService {
     private final EquipmentSharingRepository sharingRepository;
     private final UserRepository userRepository;
     private final BookingService bookingService;
+    private final NotificationService notificationService;
 
     public ExternalBookingRequestService(
             ExternalBookingRequestRepository requestRepository,
             SharingAccessRequestRepository accessRequestRepository,
             EquipmentSharingRepository sharingRepository,
             UserRepository userRepository,
-            BookingService bookingService
+            BookingService bookingService,
+            NotificationService notificationService
     ) {
         this.requestRepository = requestRepository;
         this.accessRequestRepository = accessRequestRepository;
         this.sharingRepository = sharingRepository;
         this.userRepository = userRepository;
         this.bookingService = bookingService;
+        this.notificationService = notificationService;
     }
 
     // Submit an external booking request
@@ -254,7 +257,21 @@ public class ExternalBookingRequestService {
         request.setReviewedBy(reviewer);
         request.setReviewedAt(LocalDateTime.now());
 
-        return mapToResponse(requestRepository.save(request));
+        ExternalBookingRequest saved = requestRepository.save(request);
+
+        notificationService.notifyUser(
+                saved.getRequestedBy(),
+                NotificationType.BOOKING_REJECTED,
+                "External booking rejected: " + saved.getEquipmentSharing().getEquipment().getName(),
+                String.format("Your external booking request #%d for %s was rejected by %s.",
+                        saved.getId(),
+                        saved.getEquipmentSharing().getEquipment().getName(),
+                        reviewer.getFullName()),
+                "BOOKING",
+                saved.getBooking() != null ? saved.getBooking().getId() : null
+        );
+
+        return mapToResponse(saved);
     }
 
     private void validateSharingPeriod(

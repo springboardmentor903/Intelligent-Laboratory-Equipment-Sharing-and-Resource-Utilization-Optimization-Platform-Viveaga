@@ -1,5 +1,6 @@
 
 import { useCallback, useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import {
     Share2,
     RefreshCw,
@@ -288,17 +289,30 @@ function SubmittedRequestCard({ request }) {
                         This sharing request was rejected.
                     </p>
                 )}
+
+                {request.status === "REVOKED" && (
+                    <p>
+                        <XCircle size={16} />
+                        This sharing agreement was revoked.
+                    </p>
+                )}
             </div>
         </div>
     );
 }
 
 export default function InstitutionSharing() {
+    const location = useLocation();
+    const searchParams = new URLSearchParams(location.search);
+    const highlightedAgreementId = Number(searchParams.get("agreementId")) || null;
+    const activeTab = searchParams.get("tab") || "";
+
     const [availableEquipment, setAvailableEquipment] = useState([]);
     const [mySharings, setMySharings] = useState([]);
     const [partnerRequests, setPartnerRequests] = useState([]);
     const [ownerRequests, setOwnerRequests] = useState([]);
     const [mySubmittedRequests, setMySubmittedRequests] = useState([]);
+    const [agreements, setAgreements] = useState([]);
 
     const [loading, setLoading] = useState(true);
     const [requestingId, setRequestingId] = useState(null);
@@ -323,6 +337,7 @@ export default function InstitutionSharing() {
                 api.get("/sharing/institution-requests/partner/pending"),
                 api.get("/sharing/institution-requests/owner/pending"),
                 api.get("/sharing/institution-requests/my-requests"),
+                api.get("/sharing/agreements"),
             ]);
 
             const [
@@ -331,6 +346,7 @@ export default function InstitutionSharing() {
                 partner,
                 owner,
                 submitted,
+                agreementList,
             ] = results;
 
             if (available.status === "fulfilled") {
@@ -406,6 +422,10 @@ export default function InstitutionSharing() {
                 setError(
                     "Unable to load your submitted requests."
                 );
+            }
+
+            if (agreementList?.status === "fulfilled") {
+                setAgreements(normalizeList(agreementList.value.data));
             }
         } catch (err) {
             console.error("Institution sharing load error:", err);
@@ -553,6 +573,45 @@ export default function InstitutionSharing() {
                     "Unable to reject this request."
                 )
             );
+        } finally {
+            setProcessingId(null);
+        }
+    };
+
+    useEffect(() => {
+        if (activeTab === "agreements" && !loading) {
+            const target = document.getElementById("sharing-agreements-section");
+            if (target) {
+                target.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+        }
+    }, [activeTab, loading]);
+
+    const handleRevokeAgreement = async (agreementId) => {
+        setProcessingId(agreementId);
+        setError("");
+        setMessage("");
+        try {
+            await api.put(`/sharing/agreements/${agreementId}/revoke`, {});
+            setMessage("Sharing agreement and linked access grant revoked.");
+            await loadData(false);
+        } catch (err) {
+            setError(getErrorMessage(err, "Unable to revoke sharing agreement."));
+        } finally {
+            setProcessingId(null);
+        }
+    };
+
+    const handleRevokeGrant = async (grantId) => {
+        setProcessingId(grantId);
+        setError("");
+        setMessage("");
+        try {
+            await api.put(`/sharing/grants/${grantId}/revoke`, {});
+            setMessage("Equipment access grant revoked.");
+            await loadData(false);
+        } catch (err) {
+            setError(getErrorMessage(err, "Unable to revoke equipment access grant."));
         } finally {
             setProcessingId(null);
         }
@@ -820,6 +879,101 @@ export default function InstitutionSharing() {
                                         )}
                                     </div>
                                 ))}
+                            </div>
+                        )}
+                    </section>
+
+                    {/* SHARING AGREEMENTS & ACCESS GRANTS */}
+                    <section className="sharing-section" id="sharing-agreements-section">
+                        <div className="sharing-section-heading">
+                            <div>
+                                <h2>Sharing Agreements & Access Grants</h2>
+                                <p>
+                                    Review active cross-institution agreements and revoke agreements or equipment access grants.
+                                </p>
+                            </div>
+
+                            <span className="sharing-count">
+                                {agreements.length} agreements
+                            </span>
+                        </div>
+
+                        {agreements.length === 0 ? (
+                            <div className="sharing-empty">
+                                No sharing agreements found for your institution.
+                            </div>
+                        ) : (
+                            <div className="sharing-request-list">
+                                {agreements.map((agreement) => {
+                                    const isHighlighted = highlightedAgreementId === agreement.id;
+                                    return (
+                                        <div
+                                            key={agreement.id}
+                                            className="sharing-request-card"
+                                            style={
+                                                isHighlighted
+                                                    ? { borderColor: "#2563eb", boxShadow: "0 0 0 2px rgba(37,99,235,0.2)" }
+                                                    : undefined
+                                            }
+                                        >
+                                            <div className="sharing-request-top">
+                                                <div>
+                                                    <h3>
+                                                        {agreement.equipmentName || "Equipment"} (Agreement #{agreement.id})
+                                                    </h3>
+                                                    <p>
+                                                        Owner: {agreement.ownerInstitutionName} · Partner: {agreement.partnerInstitutionName}
+                                                    </p>
+                                                </div>
+                                                <StatusBadge status={agreement.status} />
+                                            </div>
+
+                                            <div className="sharing-request-info">
+                                                <p>
+                                                    <CalendarDays size={15} />
+                                                    {formatDate(agreement.startDate)} – {formatDate(agreement.endDate)}
+                                                </p>
+                                                <p>
+                                                    <IndianRupee size={15} />
+                                                    ₹{agreement.hourlyFee} / hour
+                                                </p>
+                                                <p>
+                                                    <Building2 size={15} />
+                                                    Access Grant: {agreement.grantActive ? "Active" : "Inactive / Revoked"}
+                                                </p>
+                                            </div>
+
+                                            {agreement.status === "APPROVED" && (
+                                                <div className="sharing-actions">
+                                                    {agreement.grantActive && agreement.grantId && (
+                                                        <button
+                                                            type="button"
+                                                            className="sharing-reject-button"
+                                                            disabled={processingId === agreement.grantId}
+                                                            onClick={() => handleRevokeGrant(agreement.grantId)}
+                                                        >
+                                                            <XCircle size={16} />
+                                                            {processingId === agreement.grantId
+                                                                ? "Revoking..."
+                                                                : "Revoke Access Grant"}
+                                                        </button>
+                                                    )}
+                                                    <button
+                                                        type="button"
+                                                        className="sharing-reject-button"
+                                                        disabled={processingId === agreement.id}
+                                                        onClick={() => handleRevokeAgreement(agreement.id)}
+                                                    >
+                                                        <XCircle size={16} />
+                                                        {processingId === agreement.id
+                                                            ? "Revoking..."
+                                                            : "Revoke Agreement"}
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })}
                             </div>
                         )}
                     </section>

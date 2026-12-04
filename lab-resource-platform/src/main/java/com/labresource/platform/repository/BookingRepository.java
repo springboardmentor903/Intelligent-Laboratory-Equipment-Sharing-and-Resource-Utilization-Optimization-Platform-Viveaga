@@ -4,11 +4,13 @@ package com.labresource.platform.repository;
 import com.labresource.platform.entity.Booking;
 import com.labresource.platform.entity.BookingStatus;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -195,4 +197,158 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             @Param("endTime") LocalDateTime endTime,
             @Param("statuses") List<BookingStatus> statuses
     );
+    // Find approved bookings starting within a specific UTC window (for upcoming reminders)
+    @Query("""
+        SELECT b
+        FROM Booking b
+        JOIN FETCH b.user
+        JOIN FETCH b.equipment
+        WHERE b.status = :status
+          AND b.startTime > :windowStart
+          AND b.startTime <= :windowEnd
+        ORDER BY b.startTime ASC
+        """)
+    List<Booking> findApprovedBookingsStartingBetween(
+            @Param("status") BookingStatus status,
+            @Param("windowStart") LocalDateTime windowStart,
+            @Param("windowEnd") LocalDateTime windowEnd
+    );
+
+    @Query("""
+        SELECT b
+        FROM Booking b
+        JOIN FETCH b.equipment e
+        JOIN FETCH e.department d
+        LEFT JOIN FETCH e.category
+        JOIN FETCH b.user u
+        WHERE u.id = :userId
+          AND (
+              b.status = com.labresource.platform.entity.BookingStatus.IN_USE
+              OR (b.status IN :upcomingStatuses AND b.endTime >= :nowUtc)
+          )
+        ORDER BY b.startTime ASC, b.id ASC
+    """)
+    List<Booking> findNextActiveOrUpcomingBookingsForUser(
+            @Param("userId") Long userId,
+            @Param("upcomingStatuses") Collection<BookingStatus> upcomingStatuses,
+            @Param("nowUtc") LocalDateTime nowUtc,
+            Pageable pageable
+    );
+
+    @Query("""
+        SELECT b.status, COUNT(b)
+        FROM Booking b
+        WHERE b.user.id = :userId
+          AND b.startTime >= :startUtc
+          AND b.startTime < :endUtc
+        GROUP BY b.status
+    """)
+    List<Object[]> countUserBookingsGroupedByStatusInWindow(
+            @Param("userId") Long userId,
+            @Param("startUtc") LocalDateTime startUtc,
+            @Param("endUtc") LocalDateTime endUtc
+    );
+
+    @Query("""
+        SELECT DISTINCT b.equipment.id
+        FROM Booking b
+        WHERE b.user.id = :userId
+    """)
+    List<Long> findDistinctEquipmentIdsBookedByUser(@Param("userId") Long userId);
+
+    @Query("""
+        SELECT b.equipment.category.id, b.equipment.category.name, COUNT(b)
+        FROM Booking b
+        WHERE b.user.id = :userId
+          AND b.startTime >= :sinceUtc
+          AND b.status NOT IN :excludedStatuses
+        GROUP BY b.equipment.category.id, b.equipment.category.name
+        ORDER BY COUNT(b) DESC, b.equipment.category.id ASC
+    """)
+    List<Object[]> countUserCategoryBookingsSince(
+            @Param("userId") Long userId,
+            @Param("sinceUtc") LocalDateTime sinceUtc,
+            @Param("excludedStatuses") Collection<BookingStatus> excludedStatuses
+    );
+
+    @Query("""
+        SELECT b.equipment.id, COUNT(b)
+        FROM Booking b
+        WHERE b.equipment.department.institution.id = :institutionId
+          AND b.startTime >= :sinceUtc
+          AND b.status NOT IN :excludedStatuses
+        GROUP BY b.equipment.id
+        ORDER BY COUNT(b) DESC, b.equipment.id ASC
+    """)
+    List<Object[]> countBookingsByEquipmentForInstitutionSince(
+            @Param("institutionId") Long institutionId,
+            @Param("sinceUtc") LocalDateTime sinceUtc,
+            @Param("excludedStatuses") Collection<BookingStatus> excludedStatuses
+    );
+
+    @Query("""
+        SELECT b.status, COUNT(b)
+        FROM Booking b
+        WHERE b.equipment.id IN :equipmentIds
+          AND b.startTime < :endUtc
+          AND b.endTime > :startUtc
+        GROUP BY b.status
+    """)
+    List<Object[]> countBookingsGroupedByStatusForEquipmentIdsInWindow(
+            @Param("equipmentIds") Collection<Long> equipmentIds,
+            @Param("startUtc") LocalDateTime startUtc,
+            @Param("endUtc") LocalDateTime endUtc
+    );
+
+    @Query("""
+        SELECT DISTINCT b.equipment.id
+        FROM Booking b
+        WHERE b.equipment.id IN :equipmentIds
+          AND b.startTime < :endUtc
+          AND b.endTime > :startUtc
+          AND b.status NOT IN :excludedStatuses
+    """)
+    List<Long> findDistinctBookedEquipmentIdsInWindow(
+            @Param("equipmentIds") Collection<Long> equipmentIds,
+            @Param("startUtc") LocalDateTime startUtc,
+            @Param("endUtc") LocalDateTime endUtc,
+            @Param("excludedStatuses") Collection<BookingStatus> excludedStatuses
+    );
+
+    @Query("""
+        SELECT b.equipment.id, COUNT(b)
+        FROM Booking b
+        WHERE b.equipment.id IN :equipmentIds
+          AND b.startTime < :endUtc
+          AND b.endTime > :startUtc
+          AND b.status IN :statuses
+        GROUP BY b.equipment.id
+        ORDER BY COUNT(b) DESC
+    """)
+    List<Object[]> countBookingsByEquipmentIdsInWindow(
+            @Param("equipmentIds") Collection<Long> equipmentIds,
+            @Param("startUtc") LocalDateTime startUtc,
+            @Param("endUtc") LocalDateTime endUtc,
+            @Param("statuses") Collection<BookingStatus> statuses
+    );
+
+    @Query("""
+        SELECT b
+        FROM Booking b
+        JOIN FETCH b.equipment e
+        JOIN FETCH e.department
+        JOIN FETCH b.user u
+        WHERE e.id IN :equipmentIds
+          AND b.status = com.labresource.platform.entity.BookingStatus.PENDING
+        ORDER BY b.startTime ASC, b.createdAt ASC
+    """)
+    List<Booking> findPendingBookingsForEquipmentIds(@Param("equipmentIds") Collection<Long> equipmentIds);
+
+    @Query("""
+        SELECT b.status, COUNT(b)
+        FROM Booking b
+        WHERE b.equipment.department.institution.id = :institutionId
+        GROUP BY b.status
+    """)
+    List<Object[]> countBookingsGroupedByStatusForInstitution(@Param("institutionId") Long institutionId);
 }

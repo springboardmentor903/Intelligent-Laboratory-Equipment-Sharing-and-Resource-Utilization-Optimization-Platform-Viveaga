@@ -26,6 +26,25 @@ import InstitutionList from "./dashboards/InstitutionList";
 import InstitutionDetails from "./dashboards/InstitutionDetails";
 import InstitutionSharing from "./dashboards/InstitutionSharing";
 import SharingAnalytics from "./dashboards/SharingAnalytics";
+import WorkOrders from "./maintenance/WorkOrders";
+import WorkOrderDetails from "./maintenance/WorkOrderDetails";
+import MaintenanceRequests from "./maintenance/MaintenanceRequests";
+import PreventiveSchedules from "./maintenance/PreventiveSchedules";
+import MaintenanceAnalytics from "./maintenance/MaintenanceAnalytics";
+import EquipmentDetails from "./maintenance/EquipmentDetails";
+import CalibrationPage from "./calibration/CalibrationPage";
+import MyTasks from "./technician/MyTasks";
+import TechniciansPage from "./technician/TechniciansPage";
+import MyUsageCost from "./MyUsageCost";
+import InstitutionalCharges from "./InstitutionalCharges";
+import CostOverview from "./CostOverview";
+import DepartmentBudgets from "./DepartmentBudgets";
+import InvoiceManagement from "./invoices/InvoiceManagement.jsx";
+import InvoiceDetails from "./invoices/InvoiceDetails.jsx";
+import FinancialSummary from "./FinancialSummary";
+import NotificationCenter from "./notifications/NotificationCenter";
+import NotificationPreferences from "./notifications/NotificationPreferences";
+import ProfilePage from "./notifications/ProfilePage";
 const dashboardRoutes = {
     RESEARCHER_STUDENT: "/student-dashboard",
     LAB_TECHNICIAN: "/technician-dashboard",
@@ -827,6 +846,15 @@ function AppRoutes() {
                 }
             />
 
+            <Route
+                path="/equipment/:equipmentId"
+                element={
+                    <ProtectedResourceRoute>
+                        <EquipmentDetails />
+                    </ProtectedResourceRoute>
+                }
+            />
+
             {/* BOOKINGS */}
 
             <Route
@@ -913,6 +941,276 @@ function AppRoutes() {
                     <ProtectedRoute allowedRole="SYSTEM_ADMINISTRATOR">
                         <InstitutionDetails />
                     </ProtectedRoute>
+                }
+            />
+
+            {/* MAINTENANCE WORK ORDERS */}
+
+            <Route
+                path="/work-orders"
+                element={
+                    <MultiRoleProtectedRoute
+                        allowedRoles={[
+                            "LAB_MANAGER",
+                            "LAB_TECHNICIAN",
+                            "INSTITUTION_ADMINISTRATOR",
+                        ]}
+                    >
+                        <WorkOrders />
+                    </MultiRoleProtectedRoute>
+                }
+            />
+
+            {/* MAINTENANCE: WORK ORDER DETAILS */}
+
+            <Route
+                path="/work-orders/:workOrderId"
+                element={
+                    <MultiRoleProtectedRoute
+                        allowedRoles={[
+                            "LAB_MANAGER",
+                            "LAB_TECHNICIAN",
+                            "INSTITUTION_ADMINISTRATOR",
+                        ]}
+                    >
+                        <WorkOrderDetails />
+                    </MultiRoleProtectedRoute>
+                }
+            />
+
+            <Route
+                path="/maintenance-requests"
+                element={
+                    <MultiRoleProtectedRoute
+                        allowedRoles={[
+                            "RESEARCHER_STUDENT",
+                            "DEPARTMENT_HEAD",
+                            "LAB_TECHNICIAN",
+                            "LAB_MANAGER",
+                            "INSTITUTION_ADMINISTRATOR",
+                        ]}
+                    >
+                        <MaintenanceRequests />
+                    </MultiRoleProtectedRoute>
+                }
+            />
+
+            <Route
+                path="/preventive-schedules"
+                element={
+                    <MultiRoleProtectedRoute
+                        allowedRoles={[
+                            "LAB_MANAGER",
+                            "INSTITUTION_ADMINISTRATOR",
+                        ]}
+                    >
+                        <PreventiveSchedules />
+                    </MultiRoleProtectedRoute>
+                }
+            />
+
+            <Route
+                path="/maintenance-analytics"
+                element={
+                    <MultiRoleProtectedRoute
+                        allowedRoles={[
+                            "LAB_MANAGER",
+                            "INSTITUTION_ADMINISTRATOR",
+                            "DEPARTMENT_HEAD",
+                            "LAB_TECHNICIAN",
+                        ]}
+                    >
+                        <MaintenanceAnalytics />
+                    </MultiRoleProtectedRoute>
+                }
+            />
+
+            {/* CALIBRATION MANAGEMENT */}
+            <Route
+                path="/calibration"
+                element={
+                    <MultiRoleProtectedRoute
+                        allowedRoles={[
+                            "LAB_MANAGER",
+                            "INSTITUTION_ADMINISTRATOR",
+                            "DEPARTMENT_HEAD",
+                            "LAB_TECHNICIAN",
+                        ]}
+                    >
+                        <CalibrationPage />
+                    </MultiRoleProtectedRoute>
+                }
+            />
+
+            {/* LAB TECHNICIAN MY TASKS */}
+            <Route
+                path="/my-tasks"
+                element={
+                    <ProtectedRoute allowedRole="LAB_TECHNICIAN">
+                        <MyTasks />
+                    </ProtectedRoute>
+                }
+            />
+
+            {/* TECHNICIANS WORKLOAD & ASSIGNMENT */}
+            <Route
+                path="/technicians"
+                element={
+                    <MultiRoleProtectedRoute
+                        allowedRoles={[
+                            "LAB_MANAGER",
+                            "INSTITUTION_ADMINISTRATOR",
+                        ]}
+                    >
+                        <TechniciansPage />
+                    </MultiRoleProtectedRoute>
+                }
+            />
+
+            {/* MY USAGE COST */}
+
+            <Route
+                path="/my-usage-cost"
+                element={
+                    <MultiRoleProtectedRoute
+                        allowedRoles={[
+                            "RESEARCHER_STUDENT",
+                            "LAB_TECHNICIAN",
+                            "LAB_MANAGER",
+                            "DEPARTMENT_HEAD",
+                            "INSTITUTION_ADMINISTRATOR",
+                        ]}
+                    >
+                        <MyUsageCost />
+                    </MultiRoleProtectedRoute>
+                }
+            />
+
+            {/* INSTITUTIONAL USAGE CHARGES */}
+            <Route
+                path="/charges"
+                element={
+                    <MultiRoleProtectedRoute
+                        allowedRoles={["INSTITUTION_ADMINISTRATOR"]}
+                    >
+                        <InstitutionalCharges />
+                    </MultiRoleProtectedRoute>
+                }
+            />
+
+            {/* COST OVERVIEW */}
+
+            <Route
+                path="/cost-overview"
+                element={
+                    <MultiRoleProtectedRoute
+                        allowedRoles={[
+                            "INSTITUTION_ADMINISTRATOR",
+                            "LAB_MANAGER",
+                            "DEPARTMENT_HEAD",
+                        ]}
+                    >
+                        <CostOverview />
+                    </MultiRoleProtectedRoute>
+                }
+            />
+
+            <Route
+                path="/budgets"
+                element={
+                    <MultiRoleProtectedRoute
+                        allowedRoles={[
+                            "INSTITUTION_ADMINISTRATOR",
+                            "DEPARTMENT_HEAD",
+                        ]}
+                    >
+                        <DepartmentBudgets />
+                    </MultiRoleProtectedRoute>
+                }
+            />
+
+            <Route
+                path="/department-budgets"
+                element={
+                    <MultiRoleProtectedRoute
+                        allowedRoles={[
+                            "INSTITUTION_ADMINISTRATOR",
+                            "DEPARTMENT_HEAD",
+                        ]}
+                    >
+                        <DepartmentBudgets />
+                    </MultiRoleProtectedRoute>
+                }
+            />
+
+            {/* INVOICE MANAGEMENT */}
+
+            <Route
+                path="/invoices"
+                element={
+                    <MultiRoleProtectedRoute
+                        allowedRoles={[
+                            "INSTITUTION_ADMINISTRATOR",
+                            "DEPARTMENT_HEAD",
+                        ]}
+                    >
+                        <InvoiceManagement />
+                    </MultiRoleProtectedRoute>
+                }
+            />
+
+            <Route
+                path="/invoices/:id"
+                element={
+                    <MultiRoleProtectedRoute
+                        allowedRoles={[
+                            "INSTITUTION_ADMINISTRATOR",
+                            "DEPARTMENT_HEAD",
+                        ]}
+                    >
+                        <InvoiceDetails />
+                    </MultiRoleProtectedRoute>
+                }
+            />
+
+            {/* FINANCIAL SUMMARY */}
+
+            <Route
+                path="/financial-summary"
+                element={
+                    <MultiRoleProtectedRoute
+                        allowedRoles={["INSTITUTION_ADMINISTRATOR"]}
+                    >
+                        <FinancialSummary />
+                    </MultiRoleProtectedRoute>
+                }
+            />
+
+            {/* NOTIFICATIONS, PREFERENCES & PROFILE */}
+            <Route
+                path="/notifications"
+                element={
+                    <ProtectedResourceRoute>
+                        <NotificationCenter />
+                    </ProtectedResourceRoute>
+                }
+            />
+
+            <Route
+                path="/notification-preferences"
+                element={
+                    <ProtectedResourceRoute>
+                        <NotificationPreferences />
+                    </ProtectedResourceRoute>
+                }
+            />
+
+            <Route
+                path="/profile"
+                element={
+                    <ProtectedResourceRoute>
+                        <ProfilePage />
+                    </ProtectedResourceRoute>
                 }
             />
 

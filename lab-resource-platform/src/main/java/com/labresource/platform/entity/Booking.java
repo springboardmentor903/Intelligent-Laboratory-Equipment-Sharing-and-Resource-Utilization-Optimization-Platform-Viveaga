@@ -57,6 +57,10 @@ public class Booking {
     @Column(name = "recurring_series_id", length = 36)
     private String recurringSeriesId;
 
+    // Reason for cancellation, including maintenance-related cancellation.
+    @Column(name = "cancellation_reason", length = 500)
+    private String cancellationReason;
+
     // External equipment sharing agreement.
     // Null for normal bookings.
     @ManyToOne(fetch = FetchType.LAZY)
@@ -136,6 +140,14 @@ public class Booking {
 
     public void setRecurringSeriesId(String recurringSeriesId) {
         this.recurringSeriesId = recurringSeriesId;
+    }
+
+    public String getCancellationReason() {
+        return cancellationReason;
+    }
+
+    public void setCancellationReason(String cancellationReason) {
+        this.cancellationReason = cancellationReason;
     }
 
     public EquipmentSharing getSharing() {

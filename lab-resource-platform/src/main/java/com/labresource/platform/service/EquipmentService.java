@@ -8,9 +8,12 @@ import com.labresource.platform.entity.EquipmentStatus;
 import com.labresource.platform.entity.Tag;
 import com.labresource.platform.entity.User;
 import com.labresource.platform.entity.Role;
+import com.labresource.platform.entity.WorkOrder;
+import com.labresource.platform.entity.WorkOrderStatus;
 import com.labresource.platform.repository.EquipmentRepository;
 import com.labresource.platform.repository.TagRepository;
 import com.labresource.platform.repository.UserRepository;
+import com.labresource.platform.repository.WorkOrderRepository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -20,6 +23,9 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -31,14 +37,20 @@ public class EquipmentService {
     private final EquipmentRepository equipmentRepository;
     private final TagRepository tagRepository;
     private final UserRepository userRepository;
+    private final WorkOrderRepository workOrderRepository;
+    private final ZoneId platformTimeZone;
 
     public EquipmentService(
             EquipmentRepository equipmentRepository,
             TagRepository tagRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            WorkOrderRepository workOrderRepository,
+            ZoneId platformTimeZone) {
         this.equipmentRepository = equipmentRepository;
         this.tagRepository = tagRepository;
         this.userRepository = userRepository;
+        this.workOrderRepository = workOrderRepository;
+        this.platformTimeZone = platformTimeZone;
     }
 
     public List<Equipment> getAllEquipment() {
@@ -50,7 +62,9 @@ public class EquipmentService {
                 .orElseThrow(() -> new RuntimeException(
                         "Equipment not found with ID: " + id));
 
-        return EquipmentDetailDTO.fromEntity(equipment);
+        EquipmentDetailDTO dto = EquipmentDetailDTO.fromEntity(equipment);
+        populateActiveMaintenance(dto, equipment);
+        return dto;
     }
 
     public EquipmentDetailDTO getEquipmentByAssetTag(String assetTag) {
@@ -58,7 +72,40 @@ public class EquipmentService {
                 .orElseThrow(() -> new RuntimeException(
                         "Equipment not found with asset tag: " + assetTag));
 
-        return EquipmentDetailDTO.fromEntity(equipment);
+        EquipmentDetailDTO dto = EquipmentDetailDTO.fromEntity(equipment);
+        populateActiveMaintenance(dto, equipment);
+        return dto;
+    }
+
+    private void populateActiveMaintenance(EquipmentDetailDTO dto, Equipment equipment) {
+        if (equipment.getStatus() != EquipmentStatus.UNDER_MAINTENANCE) {
+            return;
+        }
+        workOrderRepository
+                .findFirstByEquipment_IdAndStatusOrderByActualStartAtDesc(
+                        equipment.getId(),
+                        WorkOrderStatus.IN_PROGRESS
+                )
+                .ifPresent(wo -> {
+                    dto.setActiveMaintenanceWorkOrderId(wo.getId());
+                    dto.setActiveMaintenanceWorkOrderNumber(wo.getWorkOrderNumber());
+                    dto.setActiveMaintenanceTitle(wo.getTitle());
+                    dto.setActiveMaintenanceStartAt(toPlatformTime(wo.getActualStartAt()));
+                    dto.setActiveMaintenanceExpectedEndAt(toPlatformTime(wo.getExpectedEndAt()));
+                    if (wo.getAssignedTechnician() != null) {
+                        dto.setActiveMaintenanceTechnicianId(wo.getAssignedTechnician().getId());
+                        dto.setActiveMaintenanceTechnicianName(wo.getAssignedTechnician().getFullName());
+                    }
+                });
+    }
+
+    private LocalDateTime toPlatformTime(LocalDateTime utcTime) {
+        if (utcTime == null) {
+            return null;
+        }
+        return utcTime.atZone(ZoneOffset.UTC)
+                .withZoneSameInstant(platformTimeZone)
+                .toLocalDateTime();
     }
 
     @Transactional

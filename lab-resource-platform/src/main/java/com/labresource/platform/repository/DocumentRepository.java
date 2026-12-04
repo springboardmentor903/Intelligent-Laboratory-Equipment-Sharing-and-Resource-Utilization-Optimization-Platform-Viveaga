@@ -9,4 +9,6 @@ import java.util.List;
 public interface DocumentRepository extends JpaRepository<Document, Long> {
 
     List<Document> findByEquipment_Id(Long equipmentId);
+
+    List<Document> findByStoredFile_Id(Long storedFileId);
 }

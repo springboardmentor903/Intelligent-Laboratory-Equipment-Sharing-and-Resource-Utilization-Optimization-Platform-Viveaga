@@ -1,6 +1,8 @@
 
 package com.labresource.platform.security;
 
+import com.labresource.platform.entity.User;
+import com.labresource.platform.repository.UserRepository;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -22,9 +24,11 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final UserRepository userRepository;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
         this.jwtService = jwtService;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -64,6 +68,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     && role != null
                     && SecurityContextHolder.getContext()
                     .getAuthentication() == null) {
+
+                User dbUser = userRepository.findByEmail(email).orElse(null);
+                if (dbUser != null && !dbUser.isActive()) {
+                    SecurityContextHolder.clearContext();
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"error\":\"Account is deactivated\",\"message\":\"Account is deactivated\"}");
+                    return;
+                }
 
                 UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(

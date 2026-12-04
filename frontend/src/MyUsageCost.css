@@ -1,0 +1,497 @@
+
+/* =========================================
+   MY USAGE COST PAGE
+========================================= */
+
+.usage-cost-page {
+    padding: 24px;
+    color: #1e293b;
+    animation: usageFadeIn 0.3s ease;
+}
+
+@keyframes usageFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(5px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* HEADER */
+
+.usage-cost-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 28px;
+}
+
+.usage-cost-header h1 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    color: #172554;
+}
+
+.usage-cost-header p {
+    margin: 8px 0 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.usage-refresh-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border: 1px solid #dbe3ef;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #334155;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.usage-refresh-btn:hover {
+    background: #f1f5f9;
+}
+
+.usage-refresh-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* SUMMARY CARDS */
+
+.usage-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    margin-bottom: 26px;
+}
+
+.usage-summary-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 22px;
+    background: #ffffff;
+    border: 1px solid #e5eaf2;
+    border-radius: 14px;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.usage-summary-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.07);
+}
+
+.usage-card-icon {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 12px;
+}
+
+.cost-icon {
+    background: #eaf2ff;
+    color: #2563eb;
+}
+
+.hours-icon {
+    background: #e8f8ef;
+    color: #16a34a;
+}
+
+.records-icon {
+    background: #f1eaff;
+    color: #8b5cf6;
+}
+
+.usage-summary-card p {
+    margin: 0 0 6px;
+    font-size: 13px;
+    color: #64748b;
+    font-weight: 500;
+}
+
+.usage-summary-card h2 {
+    margin: 0;
+    font-size: 23px;
+    font-weight: 700;
+    color: #172554;
+}
+
+.usage-summary-card span {
+    display: block;
+    margin-top: 5px;
+    font-size: 12px;
+    color: #94a3b8;
+}
+
+/* FILTER TOOLBAR */
+
+.usage-cost-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 18px;
+    background: #ffffff;
+    border: 1px solid #e5eaf2;
+    border-radius: 12px;
+    margin-bottom: 20px;
+}
+
+.usage-filter-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #334155;
+    font-size: 14px;
+    font-weight: 600;
+    margin-right: 6px;
+}
+
+.usage-cost-toolbar select {
+    min-width: 165px;
+    padding: 10px 12px;
+    border: 1px solid #dbe3ef;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #334155;
+    font-size: 13px;
+    outline: none;
+    cursor: pointer;
+}
+
+.usage-cost-toolbar select:focus {
+    border-color: #647fce;
+    box-shadow: 0 0 0 3px rgba(100, 127, 206, 0.1);
+}
+
+.usage-clear-filter {
+    padding: 10px 14px;
+    background: #f8fafc;
+    border: 1px solid #dbe3ef;
+    border-radius: 8px;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.usage-clear-filter:hover {
+    background: #edf2f7;
+}
+
+/* TABLE CARD */
+
+.usage-cost-table-card {
+    background: #ffffff;
+    border: 1px solid #e5eaf2;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+}
+
+.usage-table-header {
+    padding: 22px 24px;
+    border-bottom: 1px solid #edf1f7;
+}
+
+.usage-table-header h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: #172554;
+}
+
+.usage-table-header p {
+    margin: 6px 0 0;
+    color: #64748b;
+    font-size: 13px;
+}
+
+/* TABLE */
+
+.usage-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.usage-cost-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 700px;
+}
+
+.usage-cost-table thead {
+    background: #f8fafc;
+}
+
+.usage-cost-table th {
+    padding: 12px 12px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+}
+
+.usage-cost-table td {
+    padding: 12px 12px;
+    border-top: 1px solid #edf1f7;
+    color: #475569;
+    font-size: 13px;
+}
+
+.usage-cost-table tbody tr {
+    transition: background 0.15s;
+}
+
+.usage-cost-table tbody tr:hover {
+    background: #f8fafc;
+}
+
+.usage-equipment-name {
+    font-weight: 600;
+    color: #1e293b;
+}
+
+.usage-cost-table td small {
+    display: block;
+    margin-top: 4px;
+    color: #94a3b8;
+    font-size: 11px;
+}
+
+.usage-amount {
+    font-weight: 700;
+    color: #172554 !important;
+}
+
+/* CHARGE TYPE */
+
+.charge-type {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.charge-type.internal {
+    background: #eaf2ff;
+    color: #2563eb;
+}
+
+.charge-type.external {
+    background: #f3eaff;
+    color: #7c3aed;
+}
+
+.charge-type.unassigned {
+    background: #fff7e6;
+    color: #d97706;
+}
+
+/* STATUS */
+
+.charge-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.charge-status.pending {
+    background: #fff7e6;
+    color: #d97706;
+}
+
+.charge-status.invoiced {
+    background: #eaf2ff;
+    color: #2563eb;
+}
+
+.charge-status.paid {
+    background: #e8f8ef;
+    color: #16a34a;
+}
+
+.charge-status.cancelled {
+    background: #feecec;
+    color: #dc2626;
+}
+
+/* LOADING */
+
+.usage-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 20px;
+    color: #64748b;
+    gap: 12px;
+}
+
+.usage-loading p {
+    margin: 0;
+    font-size: 14px;
+}
+
+.usage-spin {
+    animation: usageSpin 1s linear infinite;
+}
+
+@keyframes usageSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* EMPTY STATE */
+
+.usage-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 55px 20px;
+    text-align: center;
+    color: #94a3b8;
+}
+
+.usage-empty h3 {
+    margin: 16px 0 8px;
+    color: #334155;
+    font-size: 17px;
+}
+
+.usage-empty p {
+    margin: 0;
+    font-size: 13px;
+    color: #64748b;
+}
+
+/* ERROR */
+
+.usage-error {
+    margin: 20px;
+    padding: 14px 16px;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 13px;
+}
+
+/* PAGINATION */
+
+.usage-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 18px 24px;
+    border-top: 1px solid #edf1f7;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.usage-pagination-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.usage-pagination-buttons button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 12px;
+    border: 1px solid #dbe3ef;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.usage-pagination-buttons button:hover:not(:disabled) {
+    background: #f1f5f9;
+}
+
+.usage-pagination-buttons button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1000px) {
+    .usage-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 650px) {
+    .usage-cost-page {
+        padding: 16px;
+    }
+
+    .usage-cost-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .usage-cost-header h1 {
+        font-size: 23px;
+    }
+
+    .usage-summary-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .usage-cost-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .usage-cost-toolbar select,
+    .usage-clear-filter {
+        width: 100%;
+    }
+
+    .usage-pagination {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .usage-pagination-buttons {
+        width: 100%;
+    }
+
+    .usage-pagination-buttons button {
+        flex: 1;
+        justify-content: center;
+    }
+}
